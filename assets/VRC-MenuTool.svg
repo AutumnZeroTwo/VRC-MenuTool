@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>VRCM</title>
+  <defs>
+    <linearGradient id="slate" x1="0%" y1="0%" x2="35%" y2="100%">
+      <stop stop-color="#1b3848"/><stop offset="1" stop-color="#071222"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0%" y1="100%" x2="70%" y2="0%">
+      <stop stop-color="#08b998"/><stop offset="1" stop-color="#68ffca"/>
+    </linearGradient>
+    <linearGradient id="visor" x1="0%" y1="0%" x2="25%" y2="100%">
+      <stop stop-color="#ffffff"/><stop offset="1" stop-color="#c9fcf1"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="54" fill="url(#slate)" stroke="#447782" stroke-width="4"/>
+  <g id="dial">
+    <path fill="#34d5ca" d="M90.8 175.1 A82 82 0 0 1 46.8 113.4 L68.7 111.4 A60 60 0 0 0 99.8 155.0 Z"/>
+    <path fill="#21b4c9" d="M46.0 103.4 A82 82 0 0 1 79.8 35.7 L91.9 54.1 A60 60 0 0 0 68.0 102.0 Z"/>
+    <path fill="#65f4d2" d="M88.2 30.3 A82 82 0 0 1 163.9 28.3 L153.4 47.6 A60 60 0 0 0 99.8 49.0 Z"/>
+    <path fill="url(#mint)" d="M179.2 23.2 A94 94 0 0 1 221.9 98.7 L187.9 98.9 A60 60 0 0 0 161.6 52.3 Z"/>
+    <path fill="#10a9af" d="M209.7 109.1 A82 82 0 0 1 169.0 173.0 L158.9 153.4 A60 60 0 0 0 187.7 108.3 Z"/>
+    <path fill="#073a3a" d="M183 67 L201 59 L193 77 Z"/>
+    <path fill="url(#visor)" d="M93 76 Q128 72 163 76 Q175 77 177 90 L179 112 Q180 126 167 128 L150 130 C139 131 139 117 128 117 C117 117 117 131 106 130 L89 128 Q76 126 77 112 L79 90 Q81 77 93 76 Z"/>
+    <path fill="#102940" d="M94 88 H162 Q166 88 166 93 L167 108 Q168 116 159 116 H153 C144 116 143 105 128 105 C113 105 112 116 103 116 H97 Q88 116 89 108 L90 93 Q90 88 94 88 Z"/>
+    <path fill="#42f9c7" d="M99 96 H115 L109 103 H98 Z M141 96 H157 L158 103 H147 Z"/>
+  </g>
+  <g id="wordmark" transform="translate(36 189) skewX(-7)" fill="#f4fcff">
+    <path d="M0 0 H13 L23 30 L33 0 H46 L30 43 H16 Z"/>
+    <path fill-rule="evenodd" d="M49 0 H78 Q91 0 91 13 V17 Q91 25 83 28 L93 43 H78 L69 29 H62 V43 H49 Z M62 10 V19 H75 Q79 19 79 15 Q79 10 75 10 Z"/>
+    <path d="M137 0 V11 H114 Q109 11 109 16 V27 Q109 32 114 32 H137 V43 H111 Q96 43 96 29 V14 Q96 0 111 0 Z"/>
+    <path fill="#4bf2bc" d="M143 43 V0 H157 L169 20 L181 0 H195 V43 H183 V18 L173 35 H165 L155 18 V43 Z"/>
+  </g>
+</svg>

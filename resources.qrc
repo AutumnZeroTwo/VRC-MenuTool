@@ -1,0 +1,81 @@
+<RCC>
+    <qresource prefix="/">
+        <file>assets/VRC-MenuTool.ico</file>
+        <file>assets/VRC-MenuTool.svg</file>
+        <file>qml/Main.qml</file>
+        <file>qml/MainWindow.qml</file>
+        <file>qml/SettingsWindow.qml</file>
+    </qresource>
+    <qresource prefix="/icons">
+        <file alias="2_Axis.png">assets/icons/2_Axis.png</file>
+        <file alias="4_Axis.png">assets/icons/4_Axis.png</file>
+        <file alias="AFK.png">assets/icons/AFK.png</file>
+        <file alias="Avatar_Height.png">assets/icons/Avatar_Height.png</file>
+        <file alias="Axis_Down.png">assets/icons/Axis_Down.png</file>
+        <file alias="Axis_Left.png">assets/icons/Axis_Left.png</file>
+        <file alias="Axis_Right.png">assets/icons/Axis_Right.png</file>
+        <file alias="Axis_Up.png">assets/icons/Axis_Up.png</file>
+        <file alias="Back.png">assets/icons/Back.png</file>
+        <file alias="BackHome.png">assets/icons/BackHome.png</file>
+        <file alias="Clones.png">assets/icons/Clones.png</file>
+        <file alias="CustomColorBorder.png">assets/icons/CustomColorBorder.png</file>
+        <file alias="CustomColorMain.png">assets/icons/CustomColorMain.png</file>
+        <file alias="CustomColorSelected.png">assets/icons/CustomColorSelected.png</file>
+        <file alias="Default.png">assets/icons/Default.png</file>
+        <file alias="Earmuffs.png">assets/icons/Earmuffs.png</file>
+        <file alias="Emojis.png">assets/icons/Emojis.png</file>
+        <file alias="Expressions.png">assets/icons/Expressions.png</file>
+        <file alias="Extras.png">assets/icons/Extras.png</file>
+        <file alias="FallingSpeed.png">assets/icons/FallingSpeed.png</file>
+        <file alias="FourPoint.png">assets/icons/FourPoint.png</file>
+        <file alias="FullBody.png">assets/icons/FullBody.png</file>
+        <file alias="Gear.png">assets/icons/Gear.png</file>
+        <file alias="Generic.png">assets/icons/Generic.png</file>
+        <file alias="GestureLeftWeight.png">assets/icons/GestureLeftWeight.png</file>
+        <file alias="GestureRightWeight.png">assets/icons/GestureRightWeight.png</file>
+        <file alias="Grounded.png">assets/icons/Grounded.png</file>
+        <file alias="HandsOnly.png">assets/icons/HandsOnly.png</file>
+        <file alias="HeadChop.png">assets/icons/HeadChop.png</file>
+        <file alias="HeadHands.png">assets/icons/HeadHands.png</file>
+        <file alias="HuePicker.png">assets/icons/HuePicker.png</file>
+        <file alias="IsAnimatorEnabled.png">assets/icons/IsAnimatorEnabled.png</file>
+        <file alias="IsLocal.png">assets/icons/IsLocal.png</file>
+        <file alias="IsOnFriendsList.png">assets/icons/IsOnFriendsList.png</file>
+        <file alias="Looks.png">assets/icons/Looks.png</file>
+        <file alias="MuteSelf.png">assets/icons/MuteSelf.png</file>
+        <file alias="Option.png">assets/icons/Option.png</file>
+        <file alias="Pose_IK.png">assets/icons/Pose_IK.png</file>
+        <file alias="Pose_T.png">assets/icons/Pose_T.png</file>
+        <file alias="Radial.png">assets/icons/Radial.png</file>
+        <file alias="Release_Poses.png">assets/icons/Release_Poses.png</file>
+        <file alias="Reset.png">assets/icons/Reset.png</file>
+        <file alias="Reset_Height.png">assets/icons/Reset_Height.png</file>
+        <file alias="Running_Param.png">assets/icons/Running_Param.png</file>
+        <file alias="SaturationPicker.png">assets/icons/SaturationPicker.png</file>
+        <file alias="Seated.png">assets/icons/Seated.png</file>
+        <file alias="SpawnRemoteFriend.png">assets/icons/SpawnRemoteFriend.png</file>
+        <file alias="SpawnRemoteUser.png">assets/icons/SpawnRemoteUser.png</file>
+        <file alias="Support_Gold.png">assets/icons/Support_Gold.png</file>
+        <file alias="Support_Heart.png">assets/icons/Support_Heart.png</file>
+        <file alias="Support_Like.png">assets/icons/Support_Like.png</file>
+        <file alias="Toggle.png">assets/icons/Toggle.png</file>
+        <file alias="Tool_Camera.png">assets/icons/Tool_Camera.png</file>
+        <file alias="Tool_Click.png">assets/icons/Tool_Click.png</file>
+        <file alias="Tool_Pose.png">assets/icons/Tool_Pose.png</file>
+        <file alias="Tools.png">assets/icons/Tools.png</file>
+        <file alias="Uninitialized.png">assets/icons/Uninitialized.png</file>
+        <file alias="Upright.png">assets/icons/Upright.png</file>
+        <file alias="VRMode.png">assets/icons/VRMode.png</file>
+        <file alias="ValuePicker.png">assets/icons/ValuePicker.png</file>
+        <file alias="Velocity.png">assets/icons/Velocity.png</file>
+        <file alias="Visemes.png">assets/icons/Visemes.png</file>
+    </qresource>
+    <qresource prefix="/sounds">
+        <file alias="hover.wav">assets/sounds/focus.wav</file>
+        <file alias="tick.wav">assets/sounds/focus.wav</file>
+        <file alias="on.wav">assets/sounds/confirm.wav</file>
+        <file alias="off.wav">assets/sounds/confirm.wav</file>
+        <file alias="click.wav">assets/sounds/confirm.wav</file>
+        <file alias="back.wav">assets/sounds/confirm.wav</file>
+    </qresource>
+</RCC>
