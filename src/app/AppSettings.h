@@ -1,6 +1,6 @@
 #pragma once
 
-#include "MenuLibrary.h"
+#include "storage/MenuLibrary.h"
 #include <QObject>
 #include <QUrl>
 #include <QWindow>
@@ -97,7 +97,13 @@ public:
     void setDesktopFont(qreal v) { store("desktopFont", v); emit desktopChanged(); }
     void setDesktopIcon(qreal v) { store("desktopIcon", v); emit desktopChanged(); }
     qreal vrDiskScale() const { return m_values.value("vrDiskScale", 1.).toReal(); }
-    void setVrDiskScale(qreal v) { store("vrDiskScale", qBound(.6,v,1.)); emit vrDiskScaleChanged(); }
+    void setVrDiskScale(qreal v)
+    {
+        v = qBound(.6, v, 1.);
+        if (m_values.contains("vrDiskScale") && qFuzzyCompare(vrDiskScale(), v)) return;
+        store("vrDiskScale", v);
+        emit vrDiskScaleChanged();
+    }
     qreal diskScale() const;
     void setDiskScale(qreal value);
 

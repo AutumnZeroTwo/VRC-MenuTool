@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(VRC-MenuTool VERSION 1.0.0 LANGUAGES CXX)
+project(VRC-MenuTool VERSION 1.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,7 @@ if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/VRC-MenuTool.ico")
         configure_file("${input}" "${art}/${input}" COPYONLY)
         list(APPEND art_inputs "${art}/${input}")
     endforeach()
-    add_executable(MenuResourceBuilder src/GenerateResources.cpp)
+    add_executable(MenuResourceBuilder src/tools/GenerateResources.cpp)
     target_link_libraries(MenuResourceBuilder PRIVATE Qt6::Gui Qt6::Svg)
     set(MENU_RESOURCES "${art}/qrc_resources.cpp")
     set(MENU_RC "${art}/windows.rc")
@@ -53,44 +53,44 @@ else()
 endif()
 
 set(MENU_SOURCES
-    src/UpdateChecker.cpp
-    src/UpdateChecker.h
-    src/AvatarBindings.cpp
-    src/AvatarBindings.h
-    src/SingleInstance.h
-    src/TrayController.cpp
-    src/TrayController.h
-    src/OscQuery.cpp
-    src/OscQuery.h
-    src/OscReceiver.h
-    src/OscReceiver.cpp
-    src/OscSender.h
-    src/OscSender.cpp
-    src/MenuText.h
-    src/MenuText.cpp
-    src/MenuModel.h
-    src/MenuExports.h
-    src/MenuExports.cpp
-    src/MenuLibrary.cpp
-    src/MenuLibrary.h
-    src/MenuPackage.h
-    src/MenuPackage.cpp
-    src/MenuModel.cpp
-    src/MenuNavigator.h
-    src/MenuNavigator.cpp
-    src/ClickThrough.h
-    src/ClickThrough.cpp
-    src/RadialMenu.h
-    src/RadialMenu.cpp
-    src/WindowPlacement.h
-    src/WindowPlacement.cpp
-    src/AppSettings.h
-    src/AppSettings.cpp
-    src/Launcher.cpp
-    src/GlobalHotkey.h
-    src/GlobalHotkey.cpp
-    src/SoundPlayer.h
-    src/SoundPlayer.cpp
+    src/network/UpdateChecker.cpp
+    src/network/UpdateChecker.h
+    src/storage/AvatarBindings.cpp
+    src/storage/AvatarBindings.h
+    src/platform/SingleInstance.h
+    src/app/TrayController.cpp
+    src/app/TrayController.h
+    src/network/OscQuery.cpp
+    src/network/OscQuery.h
+    src/network/OscReceiver.h
+    src/network/OscReceiver.cpp
+    src/network/OscSender.h
+    src/network/OscSender.cpp
+    src/menu/MenuText.h
+    src/menu/MenuText.cpp
+    src/menu/MenuModel.h
+    src/storage/MenuExports.h
+    src/storage/MenuExports.cpp
+    src/storage/MenuLibrary.cpp
+    src/storage/MenuLibrary.h
+    src/storage/MenuPackage.h
+    src/storage/MenuPackage.cpp
+    src/menu/MenuModel.cpp
+    src/menu/MenuNavigator.h
+    src/menu/MenuNavigator.cpp
+    src/platform/ClickThrough.h
+    src/platform/ClickThrough.cpp
+    src/menu/RadialMenu.h
+    src/menu/RadialMenu.cpp
+    src/platform/WindowPlacement.h
+    src/platform/WindowPlacement.cpp
+    src/app/AppSettings.h
+    src/app/AppSettings.cpp
+    src/app/Launcher.cpp
+    src/input/GlobalHotkey.h
+    src/input/GlobalHotkey.cpp
+    src/audio/SoundPlayer.h
+    src/audio/SoundPlayer.cpp
     src/vr/OpenVrApi.h
     src/vr/OpenVrApi.cpp
     src/vr/VrOverlay.h
@@ -98,7 +98,7 @@ set(MENU_SOURCES
     ${MENU_RESOURCES}
 )
 
-qt_add_executable(MenuWatcher WIN32 src/FollowWatcher.cpp)
+qt_add_executable(MenuWatcher WIN32 src/platform/FollowWatcher.cpp)
 target_link_libraries(MenuWatcher PRIVATE Qt6::Core)
 set_target_properties(MenuWatcher PROPERTIES OUTPUT_NAME VRC-MenuTool-Watcher
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
@@ -168,8 +168,14 @@ if(VRCHATTOOL_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(MenuTests tests/MenuTests.cpp ${MENU_SOURCES})
     configure_menu(MenuTests)
+    add_custom_command(TARGET MenuTests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} "-DPROGRAM=$<TARGET_FILE:MenuTests>" -P "${CMAKE_CURRENT_SOURCE_DIR}/DesktopIntegrity.cmake")
     target_link_libraries(MenuTests PRIVATE Qt6::Test)
     add_test(NAME MenuTests COMMAND MenuTests -o menu-tests.txt,txt)
     set_tests_properties(MenuTests PROPERTIES ENVIRONMENT
         "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic;QT_QPA_FONTDIR=$ENV{WINDIR}/Fonts")
+    if(NOT TARGET MenuArt)
+        set_property(TEST MenuTests APPEND PROPERTY ENVIRONMENT
+            "MENU_ORIGINAL_ASSETS=${CMAKE_CURRENT_SOURCE_DIR}/assets")
+    endif()
 endif()

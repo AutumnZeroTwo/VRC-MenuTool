@@ -1,12 +1,12 @@
 ﻿[Setup]
 AppId=AutumnZeroTwo.VRC-MenuTool
 AppName=VRC-MenuTool
-AppVersion=1.0.0
-AppVerName=VRC-MenuTool v1.0
+AppVersion=1.1.0
+AppVerName=VRC-MenuTool v1.1
 AppPublisher=Autumn零二
 AppPublisherURL=https://github.com/AutumnZeroTwo/VRC-MenuTool
 AppUpdatesURL=https://github.com/AutumnZeroTwo/VRC-MenuTool/releases
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.1.0.0
 VersionInfoCompany=Autumn零二
 DefaultDirName={localappdata}\Programs\VRC-MenuTool
 DefaultGroupName=VRC-MenuTool
@@ -18,7 +18,7 @@ MinVersion=10.0
 LicenseFile=LICENSE
 SetupIconFile={#Payload}\..\art\assets\VRC-MenuTool.ico
 UninstallDisplayIcon={app}\VRC-MenuTool.exe
-OutputBaseFilename=VRC-MenuTool-v1.0-Windows-x64-Setup
+OutputBaseFilename=VRC-MenuTool-v1.1-Windows-x64-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern

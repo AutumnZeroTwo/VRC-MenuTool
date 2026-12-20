@@ -1,5 +1,5 @@
 #include "MenuExports.h"
-#include "MenuModel.h"
+#include "menu/MenuModel.h"
 #include <QtConcurrentRun>
 #include <QDir>
 #include <QSaveFile>

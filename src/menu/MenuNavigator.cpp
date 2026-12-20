@@ -1,8 +1,8 @@
 #include "MenuNavigator.h"
 
 #include "MenuModel.h"
-#include "AppSettings.h"
-#include "OscSender.h"
+#include "app/AppSettings.h"
+#include "network/OscSender.h"
 #include "RadialMenu.h"
 
 #include <QRegularExpression>

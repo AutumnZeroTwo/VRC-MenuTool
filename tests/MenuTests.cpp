@@ -1,24 +1,24 @@
 #include <QPainter>
-#include "UpdateChecker.h"
+#include "network/UpdateChecker.h"
 #include <QSqlQuery>
-#include "AppSettings.h"
-#include "GlobalHotkey.h"
-#include "WindowPlacement.h"
-#include "AvatarBindings.h"
-#include "ClickThrough.h"
-#include "MenuModel.h"
-#include "MenuNavigator.h"
-#include "MenuText.h"
-#include "OscReceiver.h"
-#include "OscSender.h"
-#include "OscQuery.h"
+#include "app/AppSettings.h"
+#include "input/GlobalHotkey.h"
+#include "platform/WindowPlacement.h"
+#include "storage/AvatarBindings.h"
+#include "platform/ClickThrough.h"
+#include "menu/MenuModel.h"
+#include "menu/MenuNavigator.h"
+#include "menu/MenuText.h"
+#include "network/OscReceiver.h"
+#include "network/OscSender.h"
+#include "network/OscQuery.h"
 #include <QTcpServer>
 #include <QTcpSocket>
-#include "RadialMenu.h"
-#include "SoundPlayer.h"
-#include "TrayController.h"
-#include "SingleInstance.h"
-#include "FollowStart.h"
+#include "menu/RadialMenu.h"
+#include "audio/SoundPlayer.h"
+#include "app/TrayController.h"
+#include "platform/SingleInstance.h"
+#include "platform/FollowStart.h"
 #include <shellapi.h>
 #include <QApplication>
 #include <QPushButton>
@@ -96,11 +96,12 @@ private slots:
             nav.applyState(&desktop);
         });
         connect(&nav, &MenuNavigator::stateChanged, this, [this] { nav.applyState(&desktop); });
-        QVERIFY(model.load(menu.fileName()));
     }
 
     void init()
     {
+        // qmlSmoke ends with an unbound avatar and clears the shared model.
+        QVERIFY(model.load(dir.filePath("menu.json")));
         nav.reset();
         while (wire.hasPendingDatagrams()) wire.receiveDatagram();
     }
@@ -203,6 +204,55 @@ private slots:
         QVERIFY(nav.isToggled(item(1)));
         QVERIFY(packet().contains("/Hat"));
         QVERIFY(!wire.hasPendingDatagrams());
+    }
+
+    void vrFrameBudget()
+    {
+        VrOverlay overlay(&model, &nav);
+        overlay.m_overlayVisible = true;
+        overlay.m_useD3d = true;
+        overlay.m_dirty = true;
+        QVERIFY(!overlay.frameDue(13));
+        QVERIFY(overlay.frameDue(14));
+        overlay.m_renderedCursor = overlay.m_cursor;
+        overlay.m_dirty = false;
+        QVERIFY(!overlay.frameDue(249));
+        QVERIFY(overlay.frameDue(250));
+        overlay.m_cursor.rx() += .1;
+        QVERIFY(!overlay.frameDue(14));
+        overlay.m_cursor.rx() += .2;
+        QVERIFY(overlay.frameDue(14));
+        overlay.m_cursor = overlay.m_renderedCursor;
+        overlay.m_menu->setArmedIndex(2);
+        QVERIFY(overlay.frameDue(14));
+        overlay.m_dirty = false;
+        overlay.m_menu->m_overflow = true;
+        overlay.m_menu->tickScroll();
+        QVERIFY(overlay.frameDue(14));
+        overlay.m_useD3d = false;
+        QVERIFY(!overlay.frameDue(32));
+        QVERIFY(overlay.frameDue(33));
+        overlay.m_overlayVisible = false;
+        QVERIFY(!overlay.frameDue(1000));
+    }
+
+    void originalAssets()
+    {
+        const auto root = qEnvironmentVariable("MENU_ORIGINAL_ASSETS");
+        if (root.isEmpty()) return; // Text-only builds generate their own art.
+        const auto compareAsset = [&](const QString &alias, const QString &path) {
+            QFile embedded(":" + alias), original(root + path);
+            QVERIFY2(embedded.open(QIODevice::ReadOnly), qPrintable(alias));
+            QVERIFY2(original.open(QIODevice::ReadOnly), qPrintable(path));
+            QVERIFY2(original.size() > 0 && embedded.readAll() == original.readAll(), qPrintable(alias));
+        };
+        const auto icons = QDir(":/icons").entryList({"*.png"}, QDir::Files);
+        QCOMPARE(icons.size(), 62);
+        for (const auto &icon : icons) compareAsset("/icons/" + icon, "/icons/" + icon);
+        for (const QString &name : {"hover", "tick", "on", "off", "click", "back"})
+            compareAsset("/sounds/" + name + ".wav", name == "hover" || name == "tick"
+                         ? "/sounds/focus.wav" : "/sounds/confirm.wav");
+        compareAsset("/assets/VRC-MenuTool.ico", "/VRC-MenuTool.ico");
     }
 
     void soundsAndStick()
@@ -897,6 +947,26 @@ private slots:
         QVERIFY(!Shell_NotifyIconW(NIM_MODIFY, &info));
         PostMessageW(id.hWnd, tray.m_taskbarCreated, 0, 0);
         QTRY_VERIFY(Shell_NotifyIconW(NIM_MODIFY, &info));
+    }
+
+    void independentScaleMigration()
+    {
+        const auto path = dir.filePath("scale-migration.ini");
+        {
+            AppSettings settings(path);
+            settings.setDiskScale(.45);
+        }
+        AppSettings settings(path);
+        QCOMPARE(settings.diskScale(), .45);
+        QCOMPARE(settings.vrDiskScale(), 1.);
+        QSignalSpy changes(&settings, &AppSettings::vrDiskScaleChanged);
+        settings.setVrDiskScale(1.1);
+        QCOMPARE(changes.count(), 0);
+        settings.setVrDiskScale(.4);
+        settings.setVrDiskScale(.5);
+        QCOMPARE(changes.count(), 1);
+        QCOMPARE(settings.vrDiskScale(), .6);
+        QCOMPARE(settings.diskScale(), .45);
     }
 
     void desktopSettings()

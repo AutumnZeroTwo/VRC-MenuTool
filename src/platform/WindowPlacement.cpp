@@ -1,5 +1,5 @@
 #include "WindowPlacement.h"
-#include "AppSettings.h"
+#include "app/AppSettings.h"
 
 #include <QGuiApplication>
 #include <QScreen>

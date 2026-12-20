@@ -3,7 +3,7 @@
 #include <QObject>
 #include <QElapsedTimer>
 #include <QPointer>
-#include "OscQuery.h"
+#include "network/OscQuery.h"
 #include <QHash>
 #include <QSet>
 #include <QVariantMap>

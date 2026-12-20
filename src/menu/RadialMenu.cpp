@@ -361,6 +361,7 @@ void RadialMenu::setArmedIndex(int index)
         return;
     }
     m_armed = index;
+    emit visualFrameChanged();
     update();
 }
 
@@ -872,6 +873,7 @@ void RadialMenu::tickScroll()
 {
     if (!m_overflow) return;
     m_scrollPhase += 2.0;
+    emit visualFrameChanged();
     update();
 }
 

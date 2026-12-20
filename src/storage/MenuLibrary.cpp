@@ -1,5 +1,5 @@
 #include "MenuLibrary.h"
-#include "MenuModel.h"
+#include "menu/MenuModel.h"
 #include <QDir>
 #include <QJsonDocument>
 #include <QSqlQuery>

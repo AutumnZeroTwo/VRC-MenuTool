@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QImage>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointF>
 #include <QPointer>
@@ -67,6 +68,7 @@ private:
     void resetInput();
     QThread *m_connecting = nullptr;
     void tick();
+    bool frameDue(qint64 elapsedMs) const;
     void pollController(qreal seconds);
     void refreshHandIndex();
     void attachToHand();
@@ -126,7 +128,8 @@ private:
     int m_textureMode = 1;
     int m_d3dUploadCount = 0;
     int m_uploadCount = 0;
-    qint64 m_lastUploadMs = 0;
+    QElapsedTimer m_frameClock;
+    QPointF m_renderedCursor;
     qint64 m_lastTickMs = 0;
     int m_slowFrames = 0;
     qreal m_frameMs = 0.0;

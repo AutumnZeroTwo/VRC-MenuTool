@@ -1,10 +1,10 @@
 #include "VrOverlay.h"
 
-#include "MenuModel.h"
-#include "MenuNavigator.h"
-#include "RadialMenu.h"
-#include "AppSettings.h"
-#include "SoundPlayer.h"
+#include "menu/MenuModel.h"
+#include "menu/MenuNavigator.h"
+#include "menu/RadialMenu.h"
+#include "app/AppSettings.h"
+#include "audio/SoundPlayer.h"
 #include "vr/OpenVrApi.h"
 
 #include <QDateTime>
@@ -20,7 +20,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include "../RunningProcess.h"
+#include "platform/RunningProcess.h"
 
 #include <d3d11.h>
 
@@ -34,7 +34,9 @@ namespace {
 
 constexpr int kCanvasSize = RadialMenu::referenceSize;
 constexpr int kFrameIntervalMs = 16;
-constexpr qint64 kMinFrameIntervalMs = 8;
+constexpr qint64 kMinFrameIntervalMs = (1000 + 72 - 1) / 72;
+constexpr qint64 kIdleRefreshMs = 250;
+constexpr qint64 kMinPollDelayMs = 8;
 constexpr qint64 kMaxFrameIntervalMs = 33;
 constexpr qint64 kRawMinGapMs = 33;
 constexpr qreal kSlowFrameWarnMs = 200.0;
@@ -92,7 +94,7 @@ VrOverlay::VrOverlay(MenuModel *model, MenuNavigator *navigator, QObject *parent
         m_dirty = true;
     });
 
-    m_timer.setInterval(kFrameIntervalMs);
+    connect(m_menu, &RadialMenu::visualFrameChanged, this, [this] { m_dirty = true; });
     m_timer.setTimerType(Qt::PreciseTimer);
     m_timer.setSingleShot(true);
     connect(&m_timer, &QTimer::timeout, this, &VrOverlay::tick);
@@ -237,7 +239,10 @@ bool VrOverlay::finishStart()
     uploadTexture();
     m_dirty = false;
 
-    m_timer.start();
+    m_frameClock.start();
+    m_lastTickMs = 0;
+    m_frameMs = 0;
+    m_timer.start(kFrameIntervalMs);
     emit activeChanged();
     setStatus(m_handIndex == kInvalidDevice || m_leftHandIndex == kInvalidDevice
                   ? QStringLiteral("VR 已启动，等待左右手柄连接")
@@ -328,6 +333,15 @@ void VrOverlay::syncPage()
     }
 }
 
+bool VrOverlay::frameDue(qint64 elapsedMs) const
+{
+    if (!m_overlayVisible || elapsedMs < (m_useD3d ? kMinFrameIntervalMs : kRawMinGapMs))
+        return false;
+    // Compare against the last painted position so small movements accumulate.
+    return m_dirty || m_debugInfo || elapsedMs >= kIdleRefreshMs
+           || (m_cursor - m_renderedCursor).manhattanLength() >= 0.25;
+}
+
 void VrOverlay::tick()
 {
     if (!m_active) {
@@ -356,17 +370,17 @@ void VrOverlay::tick()
         }
     }
 
-    const bool canUpload =
-        m_overlayVisible && (m_useD3d || now - m_lastUploadMs >= kRawMinGapMs);
-    if (canUpload) {
+    const bool paint = frameDue(m_frameClock.elapsed());
+    if (paint) {
         const int hover = m_menu->hitTestAt(m_cursor, m_image.size());
         m_menu->setHoverIndex(!m_menu->inPuppet() && hover >= 0 ? hover : -1);
         QElapsedTimer frameTimer;
         frameTimer.start();
+        m_dirty = false;
         renderToImage();
+        m_frameClock.restart();
         uploadTexture();
         m_frameMs = frameTimer.nsecsElapsed() / 1000000.0;
-        m_lastUploadMs = now;
         ++m_uploadCount;
 
         if (m_frameMs > kSlowFrameWarnMs) {
@@ -379,8 +393,11 @@ void VrOverlay::tick()
         }
     }
 
-    const qint64 next = qBound(kMinFrameIntervalMs, static_cast<qint64>(m_frameMs * 1.5) + 2,
-                               kMaxFrameIntervalMs);
+    // Keep polling even when hidden. Do not inherit a slow frame's delay while idle.
+    const qint64 next = paint
+        ? qBound(kMinPollDelayMs, qMax(kMinFrameIntervalMs - m_frameClock.elapsed(),
+                                      static_cast<qint64>(m_frameMs * 1.5) + 2), kMaxFrameIntervalMs)
+        : kMinFrameIntervalMs;
     m_timer.start(static_cast<int>(next));
 }
 
@@ -444,7 +461,6 @@ void VrOverlay::pollController(qreal seconds)
     m_cursor += (target - m_cursor) * blend;
     m_cursor.setX(qBound(0.0, m_cursor.x(), qreal(m_image.width())));
     m_cursor.setY(qBound(0.0, m_cursor.y(), qreal(m_image.height())));
-    m_dirty = true;
 
     const auto pressed = [](const vr::VRControllerState_t &input, bool held) {
         return (input.ulButtonPressed & vr::ButtonMaskFromId(vr::k_EButton_SteamVR_Trigger))
@@ -604,6 +620,7 @@ void VrOverlay::renderToImage()
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setRenderHint(QPainter::TextAntialiasing, true);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    m_renderedCursor = m_cursor;
     m_menu->setStickCursor(m_cursor);
     m_menu->renderTo(&painter, m_image.size());
 

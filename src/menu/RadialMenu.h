@@ -97,6 +97,7 @@ public:
     void setStickCursor(const QPointF &point) { m_cursorPos = point; m_cursorValid = true; }
 
 signals:
+    void visualFrameChanged();
     void keyboardChanged();
     void titleChanged();
     void diskScaleChanged();

@@ -1,7 +1,7 @@
 #include <QSqlQuery>
 #include <QDir>
 #include "AppSettings.h"
-#include "FollowStart.h"
+#include "platform/FollowStart.h"
 #include <QProcess>
 
 #include <QColor>

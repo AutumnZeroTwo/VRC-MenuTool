@@ -1,7 +1,7 @@
 #include <QSqlRecord>
 #include "AvatarBindings.h"
-#include "MenuModel.h"
-#include "MenuNavigator.h"
+#include "menu/MenuModel.h"
+#include "menu/MenuNavigator.h"
 
 #include <QDir>
 #include <QFileInfo>

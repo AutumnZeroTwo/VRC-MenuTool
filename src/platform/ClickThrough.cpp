@@ -3,8 +3,8 @@
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <qt_windows.h>
-#include "RadialMenu.h"
-#include "GlobalHotkey.h"
+#include "menu/RadialMenu.h"
+#include "input/GlobalHotkey.h"
 
 void ClickThrough::setDiskRadiusRatio(qreal ratio)
 {

@@ -1,5 +1,5 @@
 #include "MenuPackage.h"
-#include "MenuModel.h"
+#include "menu/MenuModel.h"
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
