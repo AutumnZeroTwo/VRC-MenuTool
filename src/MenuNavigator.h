@@ -40,6 +40,7 @@ public:
     Q_INVOKABLE void reset();
     Q_INVOKABLE void goRoot();
     Q_INVOKABLE void goBack();
+    void activateFrom(const QVariantMap &item, bool vr);
     Q_INVOKABLE void activate(const QVariantMap &item);
     Q_INVOKABLE void attachMenu(RadialMenu *menu);
     Q_INVOKABLE void applyState(RadialMenu *menu) const;

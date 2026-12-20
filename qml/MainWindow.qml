@@ -63,8 +63,10 @@ Window {
         opacity: appSettings.diskOpacity
         diskColor: appSettings.diskColor
         backgroundImage: appSettings.diskBackground
-        iconScale: appSettings.vrIconScale
-        fontScale: appSettings.vrFontScale
+        iconScale: appSettings.desktopIcon
+        fontScale: appSettings.desktopFont
+        keyboardMenu: appSettings.keyboardActive
+        quickSelect: appSettings.quickSelect
         onSettingsClicked: navigator.openSettings()
         Component.onCompleted: navigator.attachMenu(menu)
     }
@@ -79,6 +81,12 @@ Window {
         target: clickThrough
         property: "interactive"
         value: !menu.adjusting
+    }
+
+    onClosing: function(event) {
+        event.accepted = false
+        settings.hide()
+        trayController.minimize()
     }
 
     SettingsWindow {

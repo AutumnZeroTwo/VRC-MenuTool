@@ -27,6 +27,7 @@ public:
     ~GlobalHotkey() override;
 
 signals:
+    void menuKey(int number, bool down);
     void doublePressed();
     void altInput(bool held);
     void pointerMoved(QPoint nativePosition);
@@ -44,6 +45,7 @@ private:
     bool m_leftAlt = false, m_rightAlt = false;
     Qt::MouseButtons m_buttons;
     quint32 m_lastMotion = 0;
+    bool m_menuKeys[15]{};
     bool m_registered = false;
     bool m_systemHotkey = false;
     static constexpr int hotkeyId = 0x4352;

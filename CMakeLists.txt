@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(VRC-MenuTool VERSION 0.1.0 LANGUAGES CXX)
+project(VRC-MenuTool VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -98,6 +98,12 @@ set(MENU_SOURCES
     ${MENU_RESOURCES}
 )
 
+qt_add_executable(MenuWatcher WIN32 src/FollowWatcher.cpp)
+target_link_libraries(MenuWatcher PRIVATE Qt6::Core)
+set_target_properties(MenuWatcher PROPERTIES OUTPUT_NAME VRC-MenuTool-Watcher
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+add_custom_command(TARGET MenuWatcher POST_BUILD
+    COMMAND ${CMAKE_COMMAND} "-DPROGRAM=$<TARGET_FILE:MenuWatcher>" -P "${CMAKE_CURRENT_SOURCE_DIR}/DesktopIntegrity.cmake")
 qt_add_executable(${PROJECT_NAME} main.cpp ${MENU_RC} ${MENU_SOURCES})
 
 function(configure_menu target)
@@ -133,9 +139,14 @@ function(configure_menu target)
     )
 endfunction()
 configure_menu(${PROJECT_NAME})
+add_dependencies(${PROJECT_NAME} MenuWatcher)
+set(menu_copy copy_directory)
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.26)
+    set(menu_copy copy_directory_if_different)
+endif()
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} "-DPROGRAM=$<TARGET_FILE:${PROJECT_NAME}>" -P "${CMAKE_CURRENT_SOURCE_DIR}/DesktopIntegrity.cmake"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${FLUENTUI_QML_PLUGIN_DIRECTORY}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/qml/FluentUI"
+    COMMAND ${CMAKE_COMMAND} -E ${menu_copy} "${FLUENTUI_QML_PLUGIN_DIRECTORY}" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/qml/FluentUI"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Qt6::Sql>" "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>/sqldrivers"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:Qt6::QSQLiteDriverPlugin>" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/sqldrivers"

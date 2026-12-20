@@ -18,6 +18,7 @@
 #include "SoundPlayer.h"
 #include "TrayController.h"
 #include "SingleInstance.h"
+#include "FollowStart.h"
 #include <shellapi.h>
 #include <QApplication>
 #include <QPushButton>
@@ -498,6 +499,36 @@ private slots:
         n.activate(items[0].toMap());
         QVERIFY(n.isToggled(items[0].toMap()));
         preview("offline-test.png");
+        disk.setKeyboardMenu(true);
+        auto tap = [&](int key) { disk.menuKey(key,true); disk.menuKey(key,false); };
+        tap(3); tap(10); tap(13); tap(12);
+        QCOMPARE(disk.valueOf("level"), .5);
+        preview("keyboard-percent.png");
+        tap(10);
+        QCOMPARE(disk.valueOf("level"), .52);
+        tap(3); tap(10); tap(11); tap(0);
+        QCOMPARE(disk.valueOf("level"), .52);
+        tap(4); tap(10);
+        disk.menuKey(12,true);
+        disk.menuKey(11,true);
+        QTest::qWait(85);
+        QVERIFY(disk.m_pendingAxis.x() < -.1 && disk.m_pendingAxis.y() > .1);
+        disk.menuKey(11,false);
+        const auto diagonal = disk.m_pendingAxis;
+        QTest::qWait(50);
+        QCOMPARE(disk.m_pendingAxis.x(), diagonal.x());
+        QVERIFY(disk.m_pendingAxis.y() > diagonal.y());
+        disk.menuKey(12,false);
+        const auto stopped = disk.m_pendingAxis;
+        QTest::qWait(35);
+        QCOMPARE(disk.m_pendingAxis, stopped);
+        tap(0);
+        tap(4); tap(10); tap(11); tap(14);
+        QCOMPARE(disk.valueOf("x"), 0.);
+        preview("keyboard-direction.png");
+        tap(10);
+        QCOMPARE(disk.valueOf("x"), -.05);
+        QCOMPARE(disk.valueOf("y"), -.05);
         disk.enterPuppet(items[2].toMap());
         disk.moveStick(1,0);
         QCOMPARE(disk.valueOf("level"), .25);
@@ -828,6 +859,21 @@ private slots:
         QCOMPARE(restart.result(), SingleInstance::Primary);
     }
 
+    void followStart()
+    {
+        FollowStart::State state;
+        QVERIFY(!state.advance({}));
+        QVERIFY(state.advance({111, 0}));
+        QVERIFY(!state.advance({111, 0}));
+        QVERIFY(state.advance({111, 222}));
+        QVERIFY(!state.advance({0, 222}));
+        QVERIFY(state.advance({333, 222}));
+        QVERIFY(!state.advance({}));
+        QVERIFY(state.advance({0, 444}));
+        QVERIFY(state.advance({0, 555}));
+        QVERIFY(!state.advance({0, 555}));
+    }
+
     void trayRegistration()
     {
         if (QGuiApplication::platformName() != "windows") QSKIP("Requires a Windows taskbar");
@@ -860,12 +906,29 @@ private slots:
             AppSettings settings(ini);
             QVERIFY(settings.passMouse());
             QVERIFY(!settings.hotkeyVrchatOnly());
+            QVERIFY(settings.wantsFollowStart());
+            QVERIFY(settings.keyboardActive());
+            settings.setKeyboardVrchatOnly(true);
+            QVERIFY(!settings.keyboardActive());
+            QVERIFY(!settings.hotkeyVrchatOnly());
+            settings.setChatRunning(true);
+            QVERIFY(settings.keyboardActive());
+            settings.setKeyboardMenu(false);
+            QVERIFY(!settings.keyboardActive());
+            settings.setKeyboardMenu(true);
+            settings.setChatRunning(false);
+            QVERIFY(!settings.keyboardActive());
             settings.setPassMouse(false);
             settings.setHotkeyVrchatOnly(true);
         }
         AppSettings settings(ini);
         QVERIFY(!settings.passMouse());
         QVERIFY(settings.hotkeyVrchatOnly());
+        QVERIFY(settings.keyboardVrchatOnly());
+        QVERIFY(!settings.keyboardActive());
+        QSettings(ini, QSettings::IniFormat).setValue("followStartEnabled", false);
+        AppSettings disabled(ini);
+        QVERIFY(!disabled.wantsFollowStart());
     }
 
     void memorySlots()
@@ -1347,6 +1410,79 @@ private slots:
                 nav.goRoot();
             }
         }
+        sender.setTarget(QString("127.0.0.1:%1").arg(wire.localPort()));
+        QVERIFY(menu->keyboardMenu());
+        settings.setKeyboardVrchatOnly(true);
+        QVERIFY(!menu->keyboardMenu());
+        settings.setChatRunning(true);
+        QVERIFY(menu->keyboardMenu());
+        settings.setChatRunning(false);
+        QVERIFY(!menu->keyboardMenu());
+        settings.setKeyboardVrchatOnly(false);
+        QVERIFY(menu->keyboardMenu());
+        QVERIFY(!vr.m_menu->keyboardMenu());
+        QCOMPARE(menu->shortcut(0),0);
+        QCOMPARE(menu->shortcut(1),9);
+        for (int i = 1; i <= 8; ++i) QCOMPARE(menu->shortcut(i+1),i);
+        auto key = [&](int n, bool down = true) {
+            desktopInput.menuKey(n,down);
+            QCoreApplication::processEvents();
+        };
+        key(7);
+        QCOMPARE(menu->m_armed,8);
+        QVERIFY(nav.isMainPage());
+        key(10);
+        QVERIFY(!nav.isMainPage());
+        key(0);
+        QCOMPARE(menu->m_armed,0);
+        key(10);
+        QVERIFY(nav.isMainPage());
+        key(4);
+        key(10);
+        QVERIFY(packet().contains("/Wave"));
+        key(10,false);
+        QCOMPARE(packet().right(4),QByteArray(4,0));
+        QVERIFY(!settings.quickSelect());
+        settings.setQuickSelect(true);
+        key(4);
+        QVERIFY(packet().contains("/Wave"));
+        key(4,false);
+        QCOMPARE(packet().right(4),QByteArray(4,0));
+        key(9); key(1);
+        QVERIFY(nav.title() != QString("快捷设置"));
+        key(0); key(0,false);
+        QCOMPARE(nav.title(),QString("快捷设置"));
+        key(1); key(0);
+        QTRY_VERIFY_WITH_TIMEOUT(nav.isMainPage(), 1200);
+        key(0,false);
+        QVERIFY(nav.isMainPage());
+        key(9); key(1);
+        vr.m_triggerHeld = true;
+        vr.handleHit(0);
+        QTRY_VERIFY_WITH_TIMEOUT(nav.isMainPage(), 1200);
+        vr.processInput(0,0,0,false,false);
+        settings.setQuickSelect(false);
+        key(9);
+        key(10);
+        QCOMPARE(nav.title(),QString("快捷设置"));
+        settings.setDiskScale(.6);
+        key(1); key(10); key(1); key(10); key(13);
+        QCOMPARE(settings.diskScale(), .6);
+        key(10);
+        QCOMPARE(settings.diskScale(), .61);
+        key(0); key(10);
+        settings.setDiskScale(.6);
+        key(1);
+        QTest::qWait(80);
+        QVERIFY(window->grabWindow().save("keyboard.png"));
+        settings.setKeyboardMenu(false);
+        key(1);
+        key(10);
+        QCOMPARE(nav.title(),QString("快捷设置"));
+        QCOMPARE(menu->m_armed,-1);
+        settings.setKeyboardMenu(true);
+        settings.setDiskScale(1.);
+        nav.goRoot();
         settings.setPassMouse(false);
         QTRY_VERIFY(!window->flags().testFlag(Qt::WindowTransparentForInput));
         QCOMPARE(menu->pageControls().size(), 10);
@@ -1364,6 +1500,13 @@ private slots:
         // Use the real QML item and mouse dispatch, but keep all OSC traffic on the test socket.
         sender.setTarget(QString("127.0.0.1:%1").arg(wire.localPort()));
         const auto center = menu->mapToScene(QPointF(menu->width() / 2, menu->height() / 2));
+        nav.openSettings();
+        nav.activate(nav.controls().first().toMap());
+        const auto backPoint = (center + QPointF(0,-240) * menu->diskScale()).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, backPoint);
+        QTRY_VERIFY_WITH_TIMEOUT(nav.isMainPage(), 1200);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, backPoint);
+        QVERIFY(nav.isMainPage());
         const auto sector = (center + QPointF(240, -78) * menu->diskScale()).toPoint();
         QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, sector);
         QVERIFY(menu->ownsPuppet());
@@ -1441,17 +1584,19 @@ private slots:
         QCOMPARE(menu->pageControls(), vr.m_menu->pageControls());
         vr.handleHit(6);
         QCOMPARE(menu->title(), QString("字体大小"));
+        const auto vrFont = vr.m_menu->fontScale();
         const auto oldFont = menu->fontScale();
         nav.activate(nav.controls().first().toMap());
         QVERIFY(menu->fontScale() > oldFont);
-        QCOMPARE(menu->fontScale(), vr.m_menu->fontScale());
+        QCOMPARE(vrFont, vr.m_menu->fontScale());
         vr.handleHit(0);
         nav.activate(nav.controls().last().toMap());
         QCOMPARE(vr.m_menu->title(), QString("图标大小"));
+        const auto vrIcon = vr.m_menu->iconScale();
         const auto oldIcon = menu->iconScale();
         vr.handleHit(2);
-        QVERIFY(menu->iconScale() < oldIcon);
-        QCOMPARE(menu->iconScale(), vr.m_menu->iconScale());
+        QCOMPARE(menu->iconScale(),oldIcon);
+        QVERIFY(vr.m_menu->iconScale() < vrIcon);
         nav.goBack();
         desktop.enterPuppet(nav.controls().at(2).toMap());
         desktop.moveStick(1, 0);
@@ -1459,8 +1604,14 @@ private slots:
         desktop.exitPuppet();
         vr.handleHit(1);
         vr.m_menu->moveStick(0, -1);
-        QCOMPARE(settings.diskScale(), .8);
+        QCOMPARE(settings.vrDiskScale(), .8);
+        QCOMPARE(settings.diskScale(), 1.);
         vr.m_menu->exitPuppet();
+        settings.resetDesktopSize();
+        QCOMPARE(menu->diskScale(),.6);
+        QCOMPARE(vr.m_menu->diskScale(),.8);
+        QCOMPARE(menu->fontScale(),1.);
+        QCOMPARE(menu->iconScale(),1.35);
         settings.setDiskScale(1.);
         settings.setClickVolume(.6);
         QVERIFY(!wire.hasPendingDatagrams());
@@ -1474,7 +1625,10 @@ private slots:
         QTRY_COMPARE(window->visibility(), QWindow::Minimized);
         emit doublePressed();
         QTRY_COMPARE(window->visibility(), QWindow::Windowed);
-        tray.minimize();
+        QSignalSpy quitRequests(&tray, &TrayController::quitRequested);
+        QVERIFY(!window->close());
+        QTRY_VERIFY(!tray.isShown());
+        QCOMPARE(quitRequests.size(), 0);
         tray.m_menu.actions()[1]->trigger();
         QTRY_COMPARE(window->visibility(), QWindow::Windowed);
         QVERIFY(settingsPanel->isVisible());
@@ -1539,9 +1693,9 @@ private slots:
         };
         const auto oldRatio = clickThrough.diskRadiusRatio();
         drag("sizeSlider");
-        QVERIFY(std::abs(settings.diskScale() - .7) < .025);
+        QVERIFY(std::abs(settings.diskScale() - .55) < .025);
         QCOMPARE(menu->diskScale(), settings.diskScale());
-        QCOMPARE(vr.m_menu->diskScale(), settings.diskScale());
+        QCOMPARE(vr.m_menu->diskScale(), settings.vrDiskScale());
         QVERIFY(clickThrough.diskRadiusRatio() < oldRatio * .75);
         QCOMPARE(menu->hitTestAt({420, 30}, {840, 880}), -1);
         drag("opacitySlider");
@@ -1589,6 +1743,8 @@ private slots:
         nav.avatarChanged("avtr_unbound");
         QTRY_VERIFY(settingsPanel->isVisible());
         QVERIFY(bindings.needsBinding());
+        key(9);
+        QCOMPARE(menu->m_armed,-1);
         QVERIFY(settingsPanel->grabWindow().save("binding-prompt.png"));
         const auto libraryId = QString("avtr_12345678-1234-4567-9876-123456789abc");
         QVERIFY(bindings.bindFor(libraryId,dir.filePath("menu.json")));
@@ -1638,7 +1794,15 @@ private slots:
         settingsPanel->hide();
         nav.avatarChanged("avtr_unbound");
         QVERIFY(!settingsPanel->isVisible());
-        window->close();
+        settingsPanel->show();
+        QVERIFY(!window->close());
+        QTRY_VERIFY(!settingsPanel->isVisible());
+        QTRY_VERIFY(!tray.isShown());
+        QCOMPARE(quitRequests.size(), 0);
+        tray.restore();
+        QTRY_VERIFY(tray.isShown());
+        tray.m_menu.actions().last()->trigger();
+        QCOMPARE(quitRequests.size(), 1);
     }
 };
 

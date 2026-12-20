@@ -13,9 +13,19 @@ class AppSettings : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool passMouse READ passMouse WRITE setPassMouse NOTIFY passMouseChanged)
+    Q_PROPERTY(bool followStart READ followStart WRITE setFollowStart NOTIFY followStartChanged)
+    Q_PROPERTY(QString followError MEMBER m_followError NOTIFY followStartChanged)
+    QString m_followError;
     Q_PROPERTY(bool hotkeyVrchatOnly READ hotkeyVrchatOnly WRITE setHotkeyVrchatOnly NOTIFY hotkeyVrchatOnlyChanged)
     Q_PROPERTY(bool saveFailed READ saveFailed NOTIFY saveFailedChanged)
     Q_PROPERTY(QString theme READ theme WRITE setTheme NOTIFY themeChanged)
+    Q_PROPERTY(bool keyboardVrchatOnly READ keyboardVrchatOnly WRITE setKeyboardVrchatOnly NOTIFY keyboardRestrictionChanged)
+    Q_PROPERTY(bool keyboardActive READ keyboardActive NOTIFY keyboardActiveChanged)
+    bool m_chatRunning = false;
+    Q_PROPERTY(bool quickSelect READ quickSelect WRITE setQuickSelect NOTIFY desktopChanged)
+    Q_PROPERTY(bool keyboardMenu READ keyboardMenu WRITE setKeyboardMenu NOTIFY desktopChanged)
+    Q_PROPERTY(qreal desktopFont READ desktopFont WRITE setDesktopFont NOTIFY desktopChanged)
+    Q_PROPERTY(qreal desktopIcon READ desktopIcon WRITE setDesktopIcon NOTIFY desktopChanged)
     Q_PROPERTY(qreal diskScale READ diskScale WRITE setDiskScale NOTIFY diskScaleChanged)
     Q_PROPERTY(QString oscTarget READ oscTarget WRITE setOscTarget NOTIFY oscTargetChanged)
     Q_PROPERTY(qreal clickVolume READ clickVolume WRITE setClickVolume NOTIFY clickVolumeChanged)
@@ -44,6 +54,9 @@ public:
     explicit AppSettings(const QString &file = {}, QObject *parent = nullptr);
     Q_INVOKABLE void trackWindow(QWindow *window, QWindow *anchor);
     bool passMouse() const { return m_values.value("passMouse", true).toBool(); }
+    bool followStart() const;
+    bool wantsFollowStart() const { return m_values.value("followStartEnabled", true).toBool(); }
+    void setFollowStart(bool enabled);
     bool hotkeyVrchatOnly() const { return m_values.value("hotkeyVrchatOnly", false).toBool(); }
     void setPassMouse(bool value);
     void setHotkeyVrchatOnly(bool value);
@@ -54,6 +67,37 @@ public:
     void setTheme(const QString &value);
 
     /// 圆盘缩放比例（0.6 ~ 1.0）。
+    Q_INVOKABLE void resetDesktopSize() {
+        setDiskScale(.6);
+        setDesktopFont(1.);
+        setDesktopIcon(1.35);
+    }
+    bool quickSelect() const { return m_values.value("quickSelect", false).toBool(); }
+    void setQuickSelect(bool v) { store("quickSelect", v); emit desktopChanged(); }
+    bool keyboardMenu() const { return m_values.value("keyboardMenu", true).toBool(); }
+    bool keyboardVrchatOnly() const { return m_values.value("keyboardVrchatOnly", false).toBool(); }
+    bool keyboardActive() const { return keyboardMenu() && (!keyboardVrchatOnly() || m_chatRunning); }
+    void setChatRunning(bool running) {
+        if (m_chatRunning == running) return;
+        m_chatRunning = running;
+        emit keyboardActiveChanged();
+    }
+    void setKeyboardVrchatOnly(bool v) {
+        store("keyboardVrchatOnly", v);
+        emit keyboardRestrictionChanged();
+        emit keyboardActiveChanged();
+    }
+    void setKeyboardMenu(bool v) {
+        store("keyboardMenu", v);
+        emit desktopChanged();
+        emit keyboardActiveChanged();
+    }
+    qreal desktopFont() const { return m_values.value("desktopFont", 1.).toReal(); }
+    qreal desktopIcon() const { return m_values.value("desktopIcon", 1.35).toReal(); }
+    void setDesktopFont(qreal v) { store("desktopFont", v); emit desktopChanged(); }
+    void setDesktopIcon(qreal v) { store("desktopIcon", v); emit desktopChanged(); }
+    qreal vrDiskScale() const { return m_values.value("vrDiskScale", 1.).toReal(); }
+    void setVrDiskScale(qreal v) { store("vrDiskScale", qBound(.6,v,1.)); emit vrDiskScaleChanged(); }
     qreal diskScale() const;
     void setDiskScale(qreal value);
 
@@ -103,10 +147,15 @@ public:
 
 signals:
     void passMouseChanged();
+    void keyboardRestrictionChanged();
+    void keyboardActiveChanged();
+    void followStartChanged();
     void hotkeyVrchatOnlyChanged();
     void appsChanged();
     void saveFailedChanged();
     void themeChanged();
+    void desktopChanged();
+    void vrDiskScaleChanged();
     void diskScaleChanged();
     void oscTargetChanged();
     void clickVolumeChanged();

@@ -46,6 +46,7 @@ int main(int argc, char *argv[])
 
     QQuickWindow::setDefaultAlphaBuffer(true);
     QApplication app(argc, argv);
+    app.setQuitOnLastWindowClosed(false);
     if (instance.result() == SingleInstance::Error) {
         QMessageBox::warning(nullptr, QStringLiteral("VRC-MenuTool"),
                              QStringLiteral("无法唤回已有实例或创建单例事件，请检查程序的运行权限。"));
@@ -63,6 +64,8 @@ int main(int argc, char *argv[])
     qInstallMessageHandler(fileMessageHandler);
 
     AppSettings appSettings;
+    if (appSettings.wantsFollowStart() && !appSettings.followStart())
+        appSettings.setFollowStart(true);
     ClickThrough clickThrough;
     OscSender oscSender;
     SoundPlayer soundPlayer;
@@ -106,14 +109,18 @@ int main(int argc, char *argv[])
     processCheck.setInterval(1000);
     const auto syncHotkey = [&] {
         const bool restricted = appSettings.hotkeyVrchatOnly();
-        if (restricted && !processCheck.isActive()) processCheck.start();
-        if (!restricted) processCheck.stop();
-        globalHotkey.setShortcutEnabled(!restricted || runningInSession(L"VRChat.exe"));
+        const bool monitor = restricted || appSettings.keyboardVrchatOnly();
+        if (monitor && !processCheck.isActive()) processCheck.start();
+        if (!monitor) processCheck.stop();
+        const bool running = monitor && runningInSession(L"VRChat.exe");
+        appSettings.setChatRunning(running);
+        globalHotkey.setShortcutEnabled(!restricted || running);
     };
     QObject::connect(&processCheck, &QTimer::timeout, &tray, syncHotkey);
     QObject::connect(&appSettings, &AppSettings::hotkeyVrchatOnlyChanged, &tray, syncHotkey);
+    QObject::connect(&appSettings, &AppSettings::keyboardRestrictionChanged, &tray, syncHotkey);
     syncHotkey();
-    QObject::connect(&tray, &TrayController::quitRequested, &app, &QCoreApplication::quit);
+    QObject::connect(&tray, &TrayController::quitRequested, &app, [] { QCoreApplication::exit(0); });
     UpdateChecker updates;
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("updates", &updates);

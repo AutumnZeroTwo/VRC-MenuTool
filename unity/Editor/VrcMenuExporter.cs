@@ -1,5 +1,5 @@
 ﻿// VRChat 菜单导出器
-// 放到 Unity 工程的 Assets/Editor/ 目录下，菜单栏 Tools → 导出 VRChat 菜单包
+// 放到 Unity 工程的 Assets/Editor/ 目录下，菜单栏 零二Tools → 模型菜单导出 → 导出 VRChat 菜单包
 // 与 Gesture Manager 使用同一个入口：VRCAvatarDescriptor.expressionsMenu
 
 using System.Collections.Generic;
@@ -25,7 +25,7 @@ public static class VrcMenuExporter
         }
     }
 
-    private static string ExportFolder()
+    internal static string ExportFolder()
     {
         if (File.Exists(FolderSetting))
         {
@@ -36,7 +36,7 @@ public static class VrcMenuExporter
             "VRC-MenuTool", "Menus");
     }
 
-    [MenuItem("Tools/设置 VRChat 菜单导出目录")]
+    [MenuItem("零二Tools/模型菜单导出/设置 VRChat 菜单导出目录")]
     public static void ChooseExportFolder()
     {
         try
@@ -56,7 +56,7 @@ public static class VrcMenuExporter
         catch (System.Exception e) { EditorUtility.DisplayDialog("无法保存导出目录", e.Message, "好"); }
     }
 
-    private static string BlueprintId(VRCAvatarDescriptor descriptor)
+    internal static string BlueprintId(VRCAvatarDescriptor descriptor)
     {
         var pipeline = descriptor.GetComponent<VRC.Core.PipelineManager>();
         string id = pipeline == null ? "" : (pipeline.blueprintId ?? "").Trim();
@@ -66,7 +66,7 @@ public static class VrcMenuExporter
             ? "avtr_" + guid.ToString("D") : "";
     }
 
-    [MenuItem("Tools/导出 VRChat 菜单包")]
+    [MenuItem("零二Tools/模型菜单导出/导出 VRChat 菜单包")]
     public static void ExportMenu()
     {
         var descriptor = FindDescriptor();
@@ -102,6 +102,12 @@ public static class VrcMenuExporter
         if (string.IsNullOrEmpty(output)) return;
         if (!output.EndsWith(".avtrmenu", System.StringComparison.OrdinalIgnoreCase))
             output = Path.ChangeExtension(output, "avtrmenu");
+        try { ExportTo(descriptor, blueprint, output, false); }
+        catch (System.Exception e) { EditorUtility.DisplayDialog("导出失败", e.Message, "好"); }
+    }
+
+    internal static void ExportTo(VRCAvatarDescriptor descriptor, string blueprint, string output, bool automatic)
+    {
         string temp = output + "." + System.Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -118,19 +124,17 @@ public static class VrcMenuExporter
             }
             if (Failures.Count > 0)
             {
+                if (automatic) throw new InvalidDataException("有 " + Failures.Count + " 个图标无法编码，已取消构建。");
                 Debug.LogWarning("未能编码的图标 " + string.Join(", ", Failures));
                 if (!EditorUtility.DisplayDialog("图标缺失", Failures.Count + " 个图标无法导出，继续生成菜单包？", "继续", "取消")) return;
             }
             WritePackage(temp, ToJson(root, blueprint), ToParamsJson(paramTypes), icons);
             if (File.Exists(output)) File.Replace(temp, output, null);
             else File.Move(temp, output);
+            if (automatic) return;
             AssetDatabase.Refresh();
             EditorUtility.DisplayDialog("导出完成", string.Format("菜单 {0} 项，图标 {1} 个，参数 {2} 个\n{3}",
                 root.controls.Count, icons.Count, paramTypes.Count, blueprint.Length > 0 ? blueprint : "没有蓝图 ID，请在应用中手动绑定", output), "好");
-        }
-        catch (System.Exception e)
-        {
-            EditorUtility.DisplayDialog("导出失败", e.Message, "好");
         }
         finally
         {
@@ -226,7 +230,7 @@ public static class VrcMenuExporter
     private static MenuNode BuildMenu(VRCExpressionsMenu menu, Dictionary<string, Texture2D> icons, int depth)
     {
         var node = new MenuNode { name = menu.name };
-        if (depth > 12) return node;
+        if (depth > 32) throw new InvalidDataException("菜单嵌套超过 32 层，请检查循环引用。");
 
         foreach (var control in menu.controls)
         {

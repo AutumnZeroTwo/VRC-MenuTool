@@ -34,6 +34,7 @@ void MenuNavigator::setAppSettings(AppSettings *settings)
             buildSettings();
     });
     auto refresh = [this] { if (inSettings()) emit stateChanged(); };
+    connect(settings, &AppSettings::vrDiskScaleChanged, this, refresh);
     connect(settings, &AppSettings::diskScaleChanged, this, refresh);
     connect(settings, &AppSettings::diskOpacityChanged, this, refresh);
     connect(settings, &AppSettings::clickVolumeChanged, this, refresh);
@@ -347,6 +348,11 @@ void MenuNavigator::releaseParameter(const QVariantMap &item)
 
 void MenuNavigator::activate(const QVariantMap &item)
 {
+    activateFrom(item, false);
+}
+
+void MenuNavigator::activateFrom(const QVariantMap &item, bool vr)
+{
     if (m_owner) return;
     if (isMainPage() && m_controls.isEmpty()) {
         const auto action = item.value("action").toString();
@@ -390,7 +396,9 @@ void MenuNavigator::activate(const QVariantMap &item)
             const auto resize = [larger](qreal value) {
                 return qBound(0.6, larger ? value * 1.15 : value / 1.15, 2.5);
             };
-            if (section == "font") m_settings->setVrFontScale(resize(m_settings->vrFontScale()));
+            if (section == "font" && !vr) m_settings->setDesktopFont(resize(m_settings->desktopFont()));
+            else if (section == "icon" && !vr) m_settings->setDesktopIcon(resize(m_settings->desktopIcon()));
+            else if (section == "font") m_settings->setVrFontScale(resize(m_settings->vrFontScale()));
             else if (section == "icon") m_settings->setVrIconScale(resize(m_settings->vrIconScale()));
             else if (section == "vrSize") emit vrLayoutRequested(larger ? "scaleup" : "scaledown");
         } else if (section == "vrPosition" || (section == "vrLayout" && key == "hide")) {
@@ -603,7 +611,8 @@ void MenuNavigator::sendPuppet(const QVariantMap &item, double x, double y)
         const auto key = item.value("setting").toString();
         const double minimum = item.value("minimum").toDouble();
         const double value = qRound((minimum + x * (1 - minimum)) * 100.) / 100.;
-        if (key == "scale") m_settings->setDiskScale(value);
+        if (key == "scale" && m_owner && m_owner->vrSurface) m_settings->setVrDiskScale(value);
+        else if (key == "scale") m_settings->setDiskScale(qRound((.4 + .6*x)*100.)/100.);
         else if (key == "opacity") m_settings->setDiskOpacity(value);
         else if (key == "volume") m_settings->setClickVolume(value);
         return;
@@ -633,6 +642,10 @@ void MenuNavigator::attachMenu(RadialMenu *menu)
     connect(menu, &RadialMenu::buttonReleased, this, [this, menu] { releaseButton(menu); });
     connect(menu, &RadialMenu::activated, this, &MenuNavigator::activate);
     connect(menu, &RadialMenu::backClicked, this, &MenuNavigator::goBack);
+    connect(menu, &RadialMenu::rootRequested, this, [this] {
+        emit soundRequested("back");
+        goRoot();
+    });
     connect(menu, &RadialMenu::soundRequested, this, &MenuNavigator::soundRequested);
     connect(menu, &RadialMenu::puppetEntered, this,
             [this, menu](const QVariantMap &item) { beginPuppet(menu, item); });
@@ -659,7 +672,7 @@ void MenuNavigator::applyState(RadialMenu *menu) const
     if (!menu) return;
     if (inSettings()) {
         const QHash<QString, double> values{
-            {"scale", (m_settings->diskScale() - .6) / .4},
+            {"scale", menu->vrSurface ? (m_settings->vrDiskScale() - .6) / .4 : (m_settings->diskScale() - .4) / .6},
             {"opacity", (m_settings->diskOpacity() - .3) / .7},
             {"volume", m_settings->clickVolume()}
         };

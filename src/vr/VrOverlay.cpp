@@ -67,8 +67,13 @@ VrOverlay::VrOverlay(MenuModel *model, MenuNavigator *navigator, QObject *parent
     , m_navigator(navigator)
 {
     m_menu = new RadialMenu(nullptr);
+    m_menu->vrSurface = true;
     connect(navigator, &MenuNavigator::vrLayoutRequested, this, &VrOverlay::applySettingsAction);
     navigator->attachMenu(m_menu);
+    connect(m_menu, &RadialMenu::rootRequested, this, [this] {
+        m_pendingIndex = -1;
+        m_waitForCenter = true;
+    });
     m_image = QImage(kCanvasSize, kCanvasSize, QImage::Format_RGBA8888);
     m_cursor = QPointF(kCanvasSize / 2.0, kCanvasSize / 2.0);
 
@@ -242,6 +247,8 @@ bool VrOverlay::finishStart()
 
 void VrOverlay::resetInput()
 {
+    m_menu->stopBack(RadialMenu::BackInput::Trigger);
+    m_menu->stopBack(RadialMenu::BackInput::Stick);
     m_triggerHeld = m_leftTriggerHeld = false;
     m_lastToggleTriggerMs = 0;
     m_prevStickRatio = 0;
@@ -464,7 +471,10 @@ void VrOverlay::pollController(qreal seconds)
 
 void VrOverlay::processInput(qreal x, qreal y, qreal ratio, bool trigger, bool leftTrigger)
 {
-    if (!trigger && m_triggerHeld) m_navigator->releaseButton(m_menu);
+    if (!trigger && m_triggerHeld) {
+        m_menu->stopBack(RadialMenu::BackInput::Trigger, !leftTrigger && m_overlayVisible);
+        m_navigator->releaseButton(m_menu);
+    }
     const bool clicked = trigger && !m_triggerHeld;
     m_triggerHeld = trigger;
     const bool centered = ratio <= kCommitStickRatio;
@@ -517,6 +527,10 @@ void VrOverlay::processInput(qreal x, qreal y, qreal ratio, bool trigger, bool l
     } else if (ratio > kArmedStickRatio) {
         m_pendingIndex = aimedSector();
     }
+    if (m_pendingIndex == 0 && m_menu->pageControls().value(0).toMap().value("action") == "back")
+        m_menu->startBack(RadialMenu::BackInput::Stick);
+    else
+        m_menu->stopBack(RadialMenu::BackInput::Stick);
     m_menu->setArmedIndex(m_pendingIndex);
 }
 
@@ -534,7 +548,8 @@ void VrOverlay::handleHit(int hit)
     const QVariantMap control = controls.at(hit).toMap();
     const QString action = control.value(QStringLiteral("action")).toString();
     if (action == QLatin1String("back")) {
-        m_navigator->goBack();
+        if (m_triggerHeld) m_menu->startBack(RadialMenu::BackInput::Trigger);
+        else m_navigator->goBack();
         return;
     }
     if (action == QLatin1String("settings")) {
@@ -550,7 +565,7 @@ void VrOverlay::handleHit(int hit)
         if (m_triggerHeld) m_navigator->pressButton(m_menu, control);
         return;
     }
-    m_navigator->activate(control);
+    m_navigator->activateFrom(control, true);
 }
 
 /// 把手柄挂载成固定相对变换（随手柄一起转），让面板正面（+Z）朝手柄上方。
@@ -680,7 +695,7 @@ void VrOverlay::setAppSettings(AppSettings *settings)
     connect(settings, &AppSettings::diskOpacityChanged, this, syncOpacity);
     syncOpacity();
     auto syncAppearance = [this, settings] {
-        m_menu->setDiskScale(settings->diskScale());
+        m_menu->setDiskScale(settings->vrDiskScale());
         m_menu->setDiskColor(QColor(settings->diskColor()));
         m_menu->setBackgroundImage(settings->diskBackground());
         m_iconScale = settings->vrIconScale();
@@ -689,7 +704,7 @@ void VrOverlay::setAppSettings(AppSettings *settings)
         m_menu->setFontScale(m_fontScale);
         m_dirty = true;
     };
-    connect(settings, &AppSettings::diskScaleChanged, this, syncAppearance);
+    connect(settings, &AppSettings::vrDiskScaleChanged, this, syncAppearance);
     connect(settings, &AppSettings::diskColorChanged, this, syncAppearance);
     connect(settings, &AppSettings::diskBackgroundChanged, this, syncAppearance);
     connect(settings, &AppSettings::vrIconScaleChanged, this, syncAppearance);
@@ -775,6 +790,8 @@ void VrOverlay::toggleOverlayVisible()
         m_dirty = true;
         setStatus(QStringLiteral("SteamVR 已接受菜单显示请求"));
     } else {
+        m_menu->stopBack(RadialMenu::BackInput::Trigger);
+        m_menu->stopBack(RadialMenu::BackInput::Stick);
         m_navigator->releaseButton(m_menu);
         m_menu->exitPuppet();
         setStatus(QStringLiteral("SteamVR 已接受菜单隐藏请求（左扳机按住 + 右扳机双击恢复）"));

@@ -100,7 +100,7 @@ Window {
         requestActivate()
         scroll.contentItem.contentY = 0
     }
-    Shortcut { sequence: "Escape"; enabled: !exitConfirm.opened && !unlinkConfirm.opened && !removeApp.opened && !renameSlot.opened && !bindConfirm.opened && !backupResult.opened && !renameBindingDialog.opened && !aboutDialog.opened; onActivated: { if (libraryOpen) libraryOpen = false; else panel.hide() } }
+    Shortcut { sequence: "Escape"; enabled: !unlinkConfirm.opened && !removeApp.opened && !renameSlot.opened && !bindConfirm.opened && !backupResult.opened && !renameBindingDialog.opened && !aboutDialog.opened; onActivated: { if (libraryOpen) libraryOpen = false; else panel.hide() } }
 
     component Caption: Text {
         color: panel.muted
@@ -321,8 +321,8 @@ Window {
                     }
                     SettingSlider {
                         objectName: "sizeSlider"
-                        label: "圆盘大小"
-                        from: .6
+                        label: "桌面圆盘大小"
+                        from: .4
                         value: appSettings.diskScale
                         onMoved: appSettings.diskScale = value
                     }
@@ -385,7 +385,51 @@ Window {
                     x: 16; y: 15
                     width: parent.width - 32
                     spacing: 8
-                    Heading { text: "桌面操作" }
+                    Row {
+                        spacing: 8
+                        Heading { text: "桌面操作"; width: desktopOptions.width - resetSize.width - 8; anchors.verticalCenter: parent.verticalCenter }
+                        ActionButton { id: resetSize; text: "恢复桌面尺寸"; onClicked: appSettings.resetDesktopSize() }
+                    }
+                    Row {
+                        spacing: 8
+                        Heading { text: "键盘控制菜单"; width: desktopOptions.width - 82; anchors.verticalCenter: parent.verticalCenter }
+                        ActionButton {
+                            chosen: appSettings.keyboardMenu
+                            text: chosen ? "已开启" : "已关闭"
+                            onClicked: appSettings.keyboardMenu = !chosen
+                        }
+                    }
+                    Row {
+                        spacing: 8
+                        enabled: appSettings.keyboardMenu
+                        opacity: enabled ? 1 : 0.5
+                        Heading { text: "仅在 VRChat 运行时启用"; width: desktopOptions.width - 82; anchors.verticalCenter: parent.verticalCenter }
+                        ActionButton {
+                            width: 74
+                            chosen: appSettings.keyboardVrchatOnly
+                            text: chosen ? "已开启" : "已关闭"
+                            onClicked: appSettings.keyboardVrchatOnly = !chosen
+                        }
+                    }
+                    Row {
+                        spacing: 8
+                        enabled: appSettings.keyboardMenu
+                        opacity: enabled ? 1 : 0.5
+                        Heading { text: "快速选择模式"; width: desktopOptions.width - 82; anchors.verticalCenter: parent.verticalCenter }
+                        ActionButton {
+                            width: 74
+                            chosen: appSettings.quickSelect
+                            text: chosen ? "已开启" : "已关闭"
+                            onClicked: appSettings.quickSelect = !chosen
+                        }
+                    }
+                    Caption {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
+                        text: "1–8 选项，0 返回，9 设置。" + (appSettings.quickSelect ? "数字键直接触发。" : "回车触发。") +
+                              "长按返回 0.6 秒回到顶层。调节时方向键预览，回车应用，0 取消。圆盘可见时后台也响应，按键仍会传给前台程序。"
+                    }
                     Row {
                         spacing: 8
                         Heading { text: "圆盘鼠标穿透"; width: desktopOptions.width - 82; anchors.verticalCenter: parent.verticalCenter }
@@ -411,6 +455,20 @@ Window {
                         }
                     }
                     Caption { text: "开启后，退出 VRChat 会释放全局 Ctrl+R。" }
+                    Row {
+                        spacing: 8
+                        Heading { text: "跟随 SteamVR 或 VRChat 启动"; width: desktopOptions.width - 82; anchors.verticalCenter: parent.verticalCenter }
+                        ActionButton {
+                            width: 74
+                            chosen: appSettings.followStart
+                            text: chosen ? "已开启" : "已关闭"
+                            onClicked: appSettings.followStart = !chosen
+                        }
+                    }
+                    Caption {
+                        width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone
+                        text: appSettings.followError || "登录 Windows 后在后台监听。任一程序启动时打开菜单，不会启动 SteamVR 或 VRChat。"
+                    }
                 }
             }
             Rectangle {
@@ -571,7 +629,7 @@ Window {
                         }
                     }
                     Caption { visible: !!text; width: parent.width; text: vrOverlay.status; wrapMode: Text.Wrap; elide: Text.ElideNone }
-                    Caption { text: trayController.available ? "托盘已就绪 · 连按两次 Ctrl+R 可恢复圆盘" : "托盘不可用 · 可从任务栏或连按两次 Ctrl+R 恢复" }
+                    Caption { text: trayController.available ? "单击托盘图标恢复圆盘，右键选择「退出程序」" : "托盘不可用 · 可从任务栏或连按两次 Ctrl+R 恢复" }
                 }
             }
         }
@@ -583,7 +641,6 @@ Window {
         anchors.bottomMargin: 40
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 12
-        ActionButton { text: "退出程序"; danger: true; onClicked: exitConfirm.open() }
         ActionButton { text: trayController.available ? "收起到托盘" : "最小化"; onClicked: { panel.hide(); trayController.minimize() } }
         ActionButton { text: "完成"; chosen: true; width: 108; onClicked: panel.hide() }
     }
@@ -916,14 +973,6 @@ Window {
                 panel.packagesTab = false
             } else panel.feedback = avatarBindings.error
         }
-    }
-    Dialog {
-        id: exitConfirm
-        title: "退出 VRC-MenuTool？"
-        anchors.centerIn: parent
-        modal: true
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        onAccepted: Qt.quit()
     }
     Dialog {
         id: unlinkConfirm

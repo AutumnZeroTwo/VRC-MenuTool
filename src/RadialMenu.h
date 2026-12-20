@@ -7,6 +7,7 @@
 #include <QQuickPaintedItem>
 #include <QSizeF>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -14,6 +15,8 @@
 class RadialMenu : public QQuickPaintedItem
 {
     Q_OBJECT
+    Q_PROPERTY(bool quickSelect MEMBER m_quickSelect)
+    Q_PROPERTY(bool keyboardMenu READ keyboardMenu WRITE setKeyboardMenu NOTIFY keyboardChanged)
     Q_PROPERTY(bool adjusting READ inPuppet NOTIFY adjustingChanged)
     Q_PROPERTY(qreal iconScale READ iconScale WRITE setIconScale NOTIFY iconScaleChanged)
     Q_PROPERTY(qreal fontScale READ fontScale WRITE setFontScale NOTIFY fontScaleChanged)
@@ -24,6 +27,14 @@ class RadialMenu : public QQuickPaintedItem
     Q_PROPERTY(QString backgroundImage READ backgroundImage WRITE setBackgroundImage NOTIFY backgroundImageChanged)
 
 public:
+    bool vrSurface = false;
+    bool keyboardMenu() const { return m_keyboard; }
+    void setKeyboardMenu(bool enabled);
+    void menuKey(int number, bool down);
+    void clearKeyboard();
+    enum class BackInput { None, Mouse, Zero, Trigger, Stick };
+    void startBack(BackInput source);
+    void stopBack(BackInput source, bool activate = false);
     static constexpr int referenceSize = 640;
     explicit RadialMenu(QQuickItem *parent = nullptr);
 
@@ -86,6 +97,7 @@ public:
     void setStickCursor(const QPointF &point) { m_cursorPos = point; m_cursorValid = true; }
 
 signals:
+    void keyboardChanged();
     void titleChanged();
     void diskScaleChanged();
     void statusTextChanged();
@@ -99,6 +111,7 @@ signals:
     void activated(const QVariantMap &item);
     void soundRequested(const QString &name);
     void backClicked();
+    void rootRequested();
     void settingsClicked();
     void radialChanged(const QVariantMap &item, qreal value);
     void puppetChanged(qreal x, qreal y);
@@ -145,6 +158,14 @@ private:
     QVariantMap m_icons;
     QHash<QString, double> m_values;
     QSet<int> m_selected;
+    void stopArrows();
+    void stepArrows(double seconds);
+    QTimer m_arrowTimer;
+    QElapsedTimer m_arrowClock;
+    qint64 m_lastArrowMs = 0;
+    bool m_arrows[4]{}; // left, up, right, down
+    bool m_keyPreview = false;
+    QPointF m_pendingAxis;
     bool m_ownsPuppet = false;
     QPointF m_pressPos;
     QPoint m_windowDragOffset;
@@ -160,6 +181,12 @@ private:
     QString m_title;
     friend class MenuTests;
     int m_hover = -1;
+    double minimumFor(const QVariantMap &control) const;
+    int shortcut(int index) const;
+    bool m_keyboard = false, m_quickSelect = false;
+    int m_keyButton = -1;
+    BackInput m_backInput = BackInput::None;
+    QTimer m_backTimer;
     int m_armed = -1;
     qreal m_iconScale = 1.0;
     qreal m_fontScale = 1.0;

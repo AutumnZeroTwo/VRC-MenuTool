@@ -167,6 +167,22 @@ RadialMenu::RadialMenu(QQuickItem *parent)
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setAcceptHoverEvents(true);
     setAntialiasing(true);
+    m_backTimer.setSingleShot(true);
+    m_backTimer.setInterval(600);
+    m_backTimer.setTimerType(Qt::PreciseTimer);
+    connect(&m_backTimer, &QTimer::timeout, this, [this] {
+        m_backInput = BackInput::None;
+        m_pressed = -1;
+        emit rootRequested();
+    });
+    m_arrowTimer.setTimerType(Qt::PreciseTimer);
+    m_arrowTimer.setInterval(8);
+    connect(&m_arrowTimer, &QTimer::timeout, this, [this] {
+        const auto now = m_arrowClock.elapsed();
+        const double seconds = qMin(50LL, now - m_lastArrowMs) / 1000.;
+        m_lastArrowMs = now;
+        if (seconds > 0) stepArrows(seconds);
+    });
     m_scrollTimer.setInterval(60);
     connect(&m_scrollTimer, &QTimer::timeout, this, &RadialMenu::tickScroll);
     m_scrollTimer.start();
@@ -250,6 +266,8 @@ void RadialMenu::setBackgroundImage(const QString &path)
 void RadialMenu::setPage(const QVariantList &controls, const QString &title, bool isMain,
                          const QVariantMap &icons)
 {
+    stopBack(m_backInput);
+    clearKeyboard();
     m_controls.clear();
     const bool waiting = isMain && controls.isEmpty();
     if (waiting)
@@ -361,6 +379,10 @@ void RadialMenu::setStateValues(const QHash<QString, double> &values, const QSet
     m_selected = selected;
     if (!owner || !m_ownsPuppet) m_stickEngaged = false;
     const bool wasOpen = inPuppet();
+    if (!owner || puppet != m_puppetControl) {
+        stopArrows();
+        m_keyPreview = false;
+    }
     if (puppet != m_puppetControl) {
         m_puppetIndex = puppet.isEmpty() ? -1 : m_controls.indexOf(puppet);
         m_latched = false;
@@ -570,7 +592,7 @@ void RadialMenu::drawSectors(QPainter *painter)
     layout(outer, inner, center);
     const int count = m_controls.size();
     for (int i = 0; i < count; ++i) {
-        const bool highlighted = i == m_armed || i == m_pressed || i == m_hover || i == m_puppetIndex;
+        const bool highlighted = i == m_armed || i == m_pressed || (m_armed < 0 && i == m_hover) || i == m_puppetIndex;
         QRadialGradient gradient(center, outer);
         if (highlighted) {
             gradient.setColorAt(kInnerRatio, QColor(9, 52, 42, 235));
@@ -603,7 +625,8 @@ void RadialMenu::drawLabels(QPainter *painter)
     if (chord <= 0) return;
     // Keep labels and icons in the same proportion on desktop and VR canvases.
     const auto size = canvasSize();
-    const qreal units = (qMin(size.width(), size.height()) - 12.) / (referenceSize - 12.);
+    const qreal units = (qMin(size.width(), size.height()) - 12.) / (referenceSize - 12.)
+                        * (vrSurface ? 1. : m_diskScale);
     const qreal iconSize = std::min({kIconSize * m_iconScale * units, chord * .69, (outer - inner) * .60});
     const qreal fontScale = qMin(m_fontScale * units, chord / 78.0);
     const qreal labelWidth = qMin(count <= 5 ? outer * .65 : kLabelWidth * units, chord * .82);
@@ -633,11 +656,26 @@ void RadialMenu::drawLabels(QPainter *painter)
         badge(painter, QPointF(iconX + iconSize * .34, iconY + iconSize * .32),
               iconSize * .235, type, selected);
         if (type == "radial" && m_values.contains(key))
-            percent(painter, {iconX, iconY}, valueOf(key), iconSize * .29, control.value("minimum").toDouble());
+            percent(painter, {iconX, iconY}, valueOf(key), iconSize * .29, minimumFor(control));
         const qreal textY = iconY + iconSize / 2.0 + 12.0 * fontScale;
         const qreal height = 30 * fontScale;
         const QRectF box(iconX - labelWidth / 2, textY - height / 2, labelWidth, height);
         m_overflow |= label.draw(painter, box, m_scrollPhase);
+        if (m_keyboard && shortcut(index) >= 0) {
+            painter->save();
+            const auto pos = center + (inner + (outer - inner)*.88) * QPointF(std::cos(angle), -std::sin(angle));
+            const qreal r = qBound(8., outer*.048, 16.);
+            const bool armed = index == m_armed;
+            painter->setBrush(armed ? kBright : QColor("#101b24"));
+            painter->setPen(QPen(kBright,1.3));
+            painter->drawEllipse(pos,r,r);
+            font.setPixelSize(qRound(r*1.35));
+            font.setBold(true);
+            painter->setFont(font);
+            painter->setPen(armed ? Qt::black : Qt::white);
+            painter->drawText(QRectF(pos.x()-r,pos.y()-r,2*r,2*r),Qt::AlignCenter,QString::number(shortcut(index)));
+            painter->restore();
+        }
 
     }
 }
@@ -761,6 +799,8 @@ void RadialMenu::drawPuppet(QPainter *painter)
     painter->setFont(font);
     const QString hint = !m_ownsPuppet ? QStringLiteral("另一端正在调节")
                          : !m_renderSize.isEmpty() ? QStringLiteral("按下扳机键关闭")
+                         : m_keyPreview ? QStringLiteral("方向键微调 · 回车应用 · 0取消")
+                         : m_keyboard && m_latched ? QStringLiteral("方向键微调 · 点击关闭")
                          : m_latched ? QStringLiteral("再次点击关闭") : QStringLiteral("拖动调节 · 单击保持");
     painter->drawText(QRectF(-.92*r, (named ? -1.23 : -1.38)*r, 1.84*r, .17*r), Qt::AlignCenter, hint);
 
@@ -768,13 +808,15 @@ void RadialMenu::drawPuppet(QPainter *painter)
     painter->setBrush(QColor(15,15,16));
     painter->setPen(QPen(kRim, 3));
     painter->drawEllipse(disk);
-    const auto axis = QPointF(2*m_puppetX-1, 1-2*m_puppetY);
+    const auto axis = m_keyPreview ? QPointF(m_pendingAxis.x(), -m_pendingAxis.y())
+                                   : QPointF(2*m_puppetX-1, 1-2*m_puppetY);
+    const double fraction = m_keyPreview ? m_pendingAxis.x() : m_puppetX;
     if (radial) {
         painter->setPen(Qt::NoPen);
         painter->setBrush(QColor(5,163,119));
-        painter->drawPie(disk, 90*16, -qRound(m_puppetX*360*16));
+        painter->drawPie(disk, 90*16, -qRound(fraction*360*16));
         painter->save();
-        painter->rotate(m_puppetX * 360);
+        painter->rotate(fraction * 360);
         painter->setBrush(QColor(0,200,144));
         painter->setPen(QPen(kBright, r * .024, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         painter->drawPolygon(QPolygonF{{0,-.80*r},{-.17*r,-1.11*r},{.17*r,-1.11*r}});
@@ -811,7 +853,10 @@ void RadialMenu::drawPuppet(QPainter *painter)
     QPointF handle = axis * (.52*r);
     if (radial) {
         handle = {};
-        if (m_ownsPuppet && m_cursorValid) {
+        if (m_keyPreview) {
+            const double angle = fraction * 2 * M_PI;
+            handle = QPointF(std::sin(angle), -std::cos(angle)) * (.55*r);
+        } else if (m_ownsPuppet && m_cursorValid) {
             const auto origin = m_renderSize.isEmpty() ? center : QPointF(canvasSize().width()/2, canvasSize().height()/2);
             const auto offset = m_cursorPos - origin;
             const auto length = std::hypot(offset.x(), offset.y());
@@ -819,7 +864,7 @@ void RadialMenu::drawPuppet(QPainter *painter)
         }
     }
     rings(painter, handle, .29*r);
-    if (radial) percent(painter, QPointF(), m_puppetX, r*.28, m_puppetControl.value("minimum").toDouble());
+    if (radial) percent(painter, QPointF(), fraction, r*.28, minimumFor(m_puppetControl));
     painter->restore();
 }
 
@@ -838,7 +883,7 @@ void RadialMenu::enterPuppet(const QVariantMap &control)
 
 void RadialMenu::updatePuppet(const QPointF &pos)
 {
-    if (!m_ownsPuppet) return;
+    if (m_keyPreview || !m_ownsPuppet) return;
     if (!m_dragging && (pos - m_pressPos).manhattanLength() < 5) return;
     qreal radius;
     const auto center = puppetCenter(radius);
@@ -930,6 +975,8 @@ void RadialMenu::finishWindowDrag()
 
 void RadialMenu::cancelInput()
 {
+    stopBack(m_backInput);
+    clearKeyboard();
     m_movingWindow = false;
     m_dragging = m_latched = false;
     m_pressed = m_hover = -1;
@@ -946,8 +993,158 @@ void RadialMenu::mouseUngrabEvent()
     if (!m_latched) cancelInput();
 }
 
+double RadialMenu::minimumFor(const QVariantMap &control) const
+{
+    return !vrSurface && control.value("setting") == "scale" ? .4 : control.value("minimum").toDouble();
+}
+
+int RadialMenu::shortcut(int index) const
+{
+    const auto action = m_controls.at(index).toMap().value("action").toString();
+    if (action == "back") return 0;
+    if (action == "settings") return 9;
+    if (action == "import") return 1;
+    if (action == "demo") return 2;
+    const int first = m_controls.value(1).toMap().value("action") == "settings" ? 2 : 1;
+    const int n = index - first + 1;
+    return n >= 1 && n <= 8 ? n : -1;
+}
+
+void RadialMenu::stopArrows()
+{
+    m_arrowTimer.stop();
+    for (auto &held : m_arrows) held = false;
+}
+
+void RadialMenu::stepArrows(double seconds)
+{
+    const auto type = m_puppetControl.value("type").toString();
+    const int dx = m_arrows[2] - m_arrows[0];
+    const int dy = m_arrows[1] - m_arrows[3];
+    if (type == "radial") {
+        const double range = 1 - minimumFor(m_puppetControl);
+        if (range <= 0) return;
+        // Preserve fine taps, then accelerate to 90 percentage points per second.
+        const double speed = qBound(0., (m_lastArrowMs - 60.) / 140., 1.) * .9;
+        const double step = seconds == 0 ? .01 : seconds * speed;
+        const double start = m_keyPreview ? m_pendingAxis.x() : m_puppetX;
+        m_pendingAxis = QPointF(qBound(0., start + qBound(-1, dx + dy, 1)*step/range, 1.), 0);
+    } else {
+        if (!m_keyPreview) m_pendingAxis = QPointF(2*m_puppetX-1, 2*m_puppetY-1);
+        const double step = seconds == 0 ? .05 : seconds * 2.8;
+        m_pendingAxis += QPointF(dx, dy) * (step / qMax(1., std::hypot(dx, dy)));
+        const double length = std::hypot(m_pendingAxis.x(), m_pendingAxis.y());
+        if (type == "fouraxis" && length > 1) m_pendingAxis /= length;
+        m_pendingAxis.setX(qBound(-1., m_pendingAxis.x(), 1.));
+        m_pendingAxis.setY(qBound(-1., m_pendingAxis.y(), 1.));
+    }
+    m_keyPreview = true;
+    update();
+}
+
+void RadialMenu::startBack(BackInput source)
+{
+    if (source == m_backInput) return;
+    m_backInput = source;
+    m_backTimer.start();
+}
+
+void RadialMenu::stopBack(BackInput source, bool activate)
+{
+    if (source != m_backInput || source == BackInput::None) return;
+    m_backTimer.stop();
+    m_backInput = BackInput::None;
+    if (activate) emit backClicked();
+}
+
+void RadialMenu::clearKeyboard()
+{
+    if (vrSurface) return;
+    stopArrows();
+    if (m_keyPreview) { m_keyPreview = false; update(); }
+    setArmedIndex(-1);
+    stopBack(BackInput::Zero);
+    if (m_keyButton >= 0) {
+        m_keyButton = -1;
+        emit buttonReleased();
+    }
+}
+
+void RadialMenu::setKeyboardMenu(bool enabled)
+{
+    if (m_keyboard == enabled || vrSurface) return;
+    m_keyboard = enabled;
+    if (!enabled) clearKeyboard();
+    emit keyboardChanged();
+    update();
+}
+
+void RadialMenu::menuKey(int number, bool down)
+{
+    if (!m_keyboard || vrSurface) return;
+    if (!down) {
+        if (number >= 11 && number <= 14) {
+            m_arrows[number - 11] = false;
+            if (!m_arrows[0] && !m_arrows[1] && !m_arrows[2] && !m_arrows[3])
+                stopArrows();
+        }
+        if (number == 0) stopBack(BackInput::Zero, m_quickSelect);
+        if (number == m_keyButton) clearKeyboard();
+        return;
+    }
+    if (m_keyButton >= 0 || m_buttonDown || m_movingWindow || m_pressed >= 0) return;
+    if (inPuppet()) {
+        if (!m_ownsPuppet) return;
+        if (number == 10 || number == 0) {
+            stopArrows();
+            if (number == 10 && m_keyPreview)
+                emit puppetChanged(m_pendingAxis.x(), m_pendingAxis.y());
+            exitPuppet();
+            return;
+        }
+        if (number < 11 || number > 14 || !m_latched) return;
+        if (m_arrows[number - 11]) return;
+        m_arrows[number - 11] = true;
+        if (!m_arrowTimer.isActive()) {
+            m_arrowClock.start();
+            m_lastArrowMs = 0;
+            stepArrows(0);
+            m_arrowTimer.start();
+        } else if (m_puppetControl.value("type") != "radial") {
+            // Apply the second axis immediately, even for a very short chord.
+            stepArrows(.008);
+        }
+        return;
+    }
+    if (number > 10) return;
+    if (number != 10) {
+        int selected = -1;
+        for (int i=0; i<m_controls.size(); ++i)
+            if (shortcut(i) == number) { selected = i; break; }
+        stopBack(BackInput::Zero);
+        setArmedIndex(selected);
+        if (number == 0 && selected >= 0) startBack(BackInput::Zero);
+        if (!m_quickSelect || number == 0) return;
+    }
+    if (m_armed < 0 || m_armed >= m_controls.size()) return;
+    const auto item = m_controls.at(m_armed).toMap();
+    const auto action = item.value("action").toString();
+    const auto type = item.value("type").toString();
+    setArmedIndex(-1);
+    if (action == "back") emit backClicked();
+    else if (action == "settings") emit settingsClicked();
+    else if (type == "button") {
+        m_keyButton = number;
+        emit buttonPressed(item);
+    } else if (type == "radial" || type == "twoaxis" || type == "fouraxis") {
+        enterPuppet(item);
+        m_latched = m_ownsPuppet;
+    } else emit activated(item);
+}
+
 void RadialMenu::mousePressEvent(QMouseEvent *event)
 {
+    clearKeyboard();
     if (event->button() == Qt::RightButton) {
         m_pressed = -1;
         emit backClicked();
@@ -977,6 +1174,7 @@ void RadialMenu::mousePressEvent(QMouseEvent *event)
         return;
     }
     m_pressed = hit;
+    if (control.value("action") == "back") startBack(BackInput::Mouse);
     if (type == "button") {
         m_buttonDown = true;
         emit buttonPressed(control);
@@ -1005,6 +1203,7 @@ void RadialMenu::trackPointer(const QPointF &pos)
         updatePuppet(m_cursorPos);
         return;
     }
+    if (m_backInput == BackInput::Mouse && hitTest(m_cursorPos) != m_pressed) stopBack(BackInput::Mouse);
     setHoverIndex(qMax(-1, hitTest(m_cursorPos)));
     update();
 }
@@ -1032,6 +1231,7 @@ void RadialMenu::mouseReleaseEvent(QMouseEvent *event)
         return;
     }
     const int hit = hitTest(event->position());
+    stopBack(BackInput::Mouse);
     const int pressed = m_pressed;
     m_pressed = -1;
     update();
@@ -1049,7 +1249,7 @@ void RadialMenu::mouseReleaseEvent(QMouseEvent *event)
 void RadialMenu::wheelEvent(QWheelEvent *event)
 {
     const int hit = hitTest(event->position());
-    if ((inPuppet() && !m_latched) || (!m_latched && hit < 0) || !event->angleDelta().y()) {
+    if (m_keyPreview || (inPuppet() && !m_latched) || (!m_latched && hit < 0) || !event->angleDelta().y()) {
         event->ignore();
         return;
     }
@@ -1080,6 +1280,7 @@ void RadialMenu::hoverMoveEvent(QHoverEvent *event)
     }
     m_cursorPos = event->position();
     m_cursorValid = true;
+    if (m_backInput == BackInput::Mouse && hitTest(m_cursorPos) != m_pressed) stopBack(BackInput::Mouse);
     setHoverIndex(qMax(-1, hitTest(m_cursorPos)));
     update();
 }

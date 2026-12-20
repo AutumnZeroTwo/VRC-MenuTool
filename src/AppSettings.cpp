@@ -1,6 +1,8 @@
 #include <QSqlQuery>
 #include <QDir>
 #include "AppSettings.h"
+#include "FollowStart.h"
+#include <QProcess>
 
 #include <QColor>
 #include <QJsonDocument>
@@ -44,6 +46,7 @@ AppSettings::AppSettings(const QString &file, QObject *parent)
     for (const auto &key : m_disk.allKeys())
         if (!key.startsWith("memory/")) m_values.insert(key, m_disk.value(key));
     flush();
+    if (!m_values.contains("vrDiskScale")) setVrDiskScale(diskScale());
     qInfo() << "[settings]" << m_disk.fileName() << m_disk.status();
 }
 
@@ -75,6 +78,36 @@ void AppSettings::setPassMouse(bool value)
     if (passMouse() == value) return;
     store("passMouse", value);
     emit passMouseChanged();
+}
+
+bool AppSettings::followStart() const
+{
+    return FollowStart::enabled();
+}
+
+void AppSettings::setFollowStart(bool enabled)
+{
+    QSettings run(FollowStart::runPath, QSettings::NativeFormat);
+    m_followError.clear();
+    if (enabled && !QFileInfo::exists(FollowStart::program())) {
+        m_followError = tr("缺少 VRC-MenuTool-Watcher.exe");
+    } else {
+        if (enabled) run.setValue(FollowStart::key, FollowStart::command());
+        else run.remove(FollowStart::key);
+        run.sync();
+        if (run.status() != QSettings::NoError || followStart() != enabled)
+            m_followError = tr("无法更新 Windows 登录启动项");
+        else if (enabled && !QProcess::startDetached(FollowStart::program(), {})) {
+            run.remove(FollowStart::key);
+            run.sync();
+            m_followError = tr("无法启动监听程序");
+        }
+    }
+    if (m_followError.isEmpty()) {
+        store("followStartEnabled", enabled);
+        flush();
+    }
+    emit followStartChanged();
 }
 
 void AppSettings::setHotkeyVrchatOnly(bool value)
@@ -118,12 +151,12 @@ void AppSettings::setTheme(const QString &value)
 
 qreal AppSettings::diskScale() const
 {
-    return qBound(0.6, m_values.value(QStringLiteral("diskScale"), 1.0).toReal(), 1.0);
+    return qBound(0.4, m_values.value(QStringLiteral("diskScale"), 1.0).toReal(), 1.0);
 }
 
 void AppSettings::setDiskScale(qreal value)
 {
-    value = qBound(0.6, value, 1.0);
+    value = qBound(0.4, value, 1.0);
     if (qFuzzyCompare(diskScale(), value)) {
         return;
     }

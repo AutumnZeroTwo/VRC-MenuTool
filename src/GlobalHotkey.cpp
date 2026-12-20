@@ -102,6 +102,18 @@ bool GlobalHotkey::nativeEventFilter(const QByteArray &type, void *message, qint
             const auto key = kb.VKey == VK_CONTROL
                 ? ((kb.Flags & RI_KEY_E0) ? VK_RCONTROL : VK_LCONTROL) : kb.VKey;
             const bool down = !(kb.Flags & RI_KEY_BREAK);
+            const int menuCode = key >= '0' && key <= '9' ? key - '0'
+                            : key >= VK_NUMPAD0 && key <= VK_NUMPAD9 ? key - VK_NUMPAD0
+                            : key == VK_RETURN ? 10
+                            : key >= VK_LEFT && key <= VK_DOWN ? 11 + key - VK_LEFT : -1;
+            const bool modified = (GetAsyncKeyState(VK_CONTROL) | GetAsyncKeyState(VK_MENU)
+                        | GetAsyncKeyState(VK_SHIFT) | GetAsyncKeyState(VK_LWIN)
+                        | GetAsyncKeyState(VK_RWIN)) & 0x8000;
+            if (menuCode >= 0 && m_menuKeys[menuCode] != down) {
+                m_menuKeys[menuCode] = down;
+                if (!down || !modified)
+                    emit menuKey(menuCode, down);
+            }
             if (key == VK_MENU || key == VK_LMENU || key == VK_RMENU) {
                 const bool right = key == VK_RMENU || (key == VK_MENU && (kb.Flags & RI_KEY_E0));
                 auto &held = right ? m_rightAlt : m_leftAlt;

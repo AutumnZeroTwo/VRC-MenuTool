@@ -44,6 +44,12 @@ void ClickThrough::updatePolling()
 void ClickThrough::bindInput(GlobalHotkey *input)
 {
     m_raw = input->rawAvailable();
+    connect(input, &GlobalHotkey::menuKey, this, [this](int number, bool down) {
+        if (!m_window || !m_menu) return;
+        if (down && (!m_window->isVisible() || m_window->visibility() == QWindow::Minimized
+                     || (m_settings && m_settings->isVisible()))) return;
+        m_menu->menuKey(number, down);
+    }, Qt::QueuedConnection);
     connect(input, &GlobalHotkey::altInput, this, [this](bool held) {
         m_altMismatch = 0;
         m_rawAlt = held;
@@ -184,6 +190,13 @@ void ClickThrough::attach(QWindow *window, QObject *menu, QWindow *settings)
     m_timer.stop();
     if (!window) return;
     connect(window, &QWindow::visibilityChanged, this, &ClickThrough::updatePolling);
+    connect(window, &QWindow::visibilityChanged, this, [this] {
+        if (m_menu && (!m_window->isVisible() || m_window->visibility() == QWindow::Minimized))
+            m_menu->clearKeyboard();
+    });
+    if (settings) connect(settings, &QWindow::visibleChanged, this, [this](bool visible) {
+        if (visible && m_menu) m_menu->clearKeyboard();
+    });
     connect(window, &QWindow::widthChanged, this, &ClickThrough::updateMask);
     connect(window, &QWindow::heightChanged, this, &ClickThrough::updateMask);
     connect(window, &QWindow::screenChanged, this, &ClickThrough::updateMask);
