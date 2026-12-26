@@ -28,7 +28,6 @@ Window {
     }
     property bool libraryOpen: false
     property bool packagesTab: false
-    readonly property bool choosingMenu: menuDialog.visible || libraryOpen
     readonly property var catalog: avatarBindings.exports
     property string feedback: ""
     function openLibrary() {

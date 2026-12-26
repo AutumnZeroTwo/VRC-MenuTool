@@ -1810,9 +1810,16 @@ private slots:
         QTest::qWait(50);
         const auto largeFrame = window->grabWindow();
         QVERIFY(largeFrame.pixelColor(largeFrame.width()/2, largeFrame.height()/10).green() > 50);
+        QVERIFY(!settingsPanel->isVisible());
         nav.avatarChanged("avtr_unbound");
-        QTRY_VERIFY(settingsPanel->isVisible());
         QVERIFY(bindings.needsBinding());
+        QTRY_COMPARE(menu->title(), QString("请绑定当前模型"));
+        QCOMPARE(vr.m_menu->title(), menu->title());
+        QVERIFY(!settingsPanel->isVisible());
+        const auto importItem = menu->pageControls().first().toMap();
+        QCOMPARE(importItem.value("action").toString(), QString("import"));
+        menu->activated(importItem);
+        QTRY_VERIFY(settingsPanel->isVisible());
         key(9);
         QCOMPARE(menu->m_armed,-1);
         QVERIFY(settingsPanel->grabWindow().save("binding-prompt.png"));
@@ -1869,8 +1876,12 @@ private slots:
         QTRY_VERIFY(!settingsPanel->isVisible());
         QTRY_VERIFY(!tray.isShown());
         QCOMPARE(quitRequests.size(), 0);
+        nav.avatarChanged("avtr_hidden");
+        QVERIFY(bindings.needsBinding());
         tray.restore();
         QTRY_VERIFY(tray.isShown());
+        QTest::qWait(100);
+        QVERIFY(!settingsPanel->isVisible());
         tray.m_menu.actions().last()->trigger();
         QCOMPARE(quitRequests.size(), 1);
     }

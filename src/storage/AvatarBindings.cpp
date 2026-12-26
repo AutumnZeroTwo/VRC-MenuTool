@@ -74,7 +74,7 @@ void AvatarBindings::switchAvatar(const QString &id)
     } else {
         m_error = tr("模型绑定数据库不可用，无法读取绑定。");
     }
-    if (!m_loaded) m_model->clear(tr("请在桌面绑定菜单"));
+    if (!m_loaded) m_model->clear(tr("请绑定当前模型"));
     emit changed();
     if (!m_loaded && !m_pendingPrompt) emit bindingRequested();
 }

@@ -13,9 +13,6 @@ Window {
            | (appSettings.passMouse ? Qt.WindowDoesNotAcceptFocus : 0)
            | (appSettings.passMouse && !clickThrough.altHeld ? Qt.WindowTransparentForInput : 0)
     Binding { target: clickThrough; property: "enabled"; value: appSettings.passMouse }
-    property bool pendingBinding: false
-    property bool bindingPrompt: false
-
     Shortcut {
         sequence: "Escape"
         onActivated: navigator.goBack()
@@ -29,22 +26,10 @@ Window {
         if ((!visible || window.visibility === Window.Minimized) && menu) {
             menu.cancelInput()
             settings.hide()
-        } else if (visible && pendingBinding) {
-            Qt.callLater(showBinding)
-        }
-    }
-
-    function showBinding() {
-        pendingBinding = avatarBindings.needsBinding
-        if (pendingBinding && visible && visibility !== Window.Minimized) {
-            pendingBinding = false
-            openDetails()
-            bindingPrompt = true
         }
     }
 
     function openDetails() {
-        bindingPrompt = false
         menu.cancelInput()
         settings.present()
     }
@@ -93,17 +78,6 @@ Window {
         id: settings
     }
 
-    Connections {
-        target: avatarBindings
-        function onBindingRequested() { if (!settings.visible || !settings.libraryOpen) window.showBinding() }
-        function onChanged() {
-            if (!avatarBindings.needsBinding) {
-                window.pendingBinding = false
-                if (window.bindingPrompt && !settings.choosingMenu) settings.hide()
-                window.bindingPrompt = false
-            }
-        }
-    }
     Connections {
         target: navigator
         function onManageAppsRequested() {

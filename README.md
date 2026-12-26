@@ -4,21 +4,23 @@
 
 **作者 Autumn零二** · [项目仓库](https://github.com/AutumnZeroTwo/VRC-MenuTool) · [非商业源码许可](LICENSE)
 
-## v1.1 更新
+## v1.1.1 更新
+
+未绑定模型时只在圆盘提示，不再自动打开详细设置。需要绑定时，点击圆盘「导入绑定」。
 
 VR 菜单最高刷新率限制为 72 Hz，标准模式保持约 30 Hz。画面静止时复用纹理，减少重复绘制和上传。Unity 导出插件沿用 v1.0，无需重新导出菜单。
 
 ## 安装与首次使用
 
-1. 在 [v1.1 下载页](https://github.com/AutumnZeroTwo/VRC-MenuTool/releases/tag/v1.1) 的 Assets 中下载 `VRC-MenuTool-v1.1-Windows-x64-Setup.exe`，适用于 Windows 10/11 x64。已有旧版时，先右键系统托盘中的菜单图标，选择「退出程序」。
+1. 在 [v1.1.1 下载页](https://github.com/AutumnZeroTwo/VRC-MenuTool/releases/tag/v1.1.1) 的 Assets 中下载 `VRC-MenuTool-v1.1.1-Windows-x64-Setup.exe`，适用于 Windows 10/11 x64。已有旧版时，先右键系统托盘中的菜单图标，选择「退出程序」。
 2. 运行安装包，按向导完成安装。从开始菜单打开 VRC-MenuTool，默认显示「待导入绑定」。想先试手感，点「离线测试」。测试页不发送 OSC，也不保存参数。
 3. **已有 .avtrmenu 文件** 时直接点「导入绑定」，选择菜单包并确认模型 ID。无需解压，也无需安装 Unity 插件。需要自己导出菜单时，按下节操作。
 4. 在 VRChat 中开启 OSC 并切换模型。默认向本机 UDP 9000 发送参数，从 9001 接收。首次收到未绑定模型的 ID 时，应用会在导出目录中匹配同一蓝图 ID 的菜单包。
-5. 未自动匹配时，按住 **Alt** 点击圆盘齿轮，打开 **详细设置 → 绑定管理**。点击「绑定菜单」选文件并确认模型 ID。没有蓝图 ID 的包或旧版 JSON 可手动绑定。导入旧 JSON 前，保留同目录的图标和参数文件。
+5. 未自动匹配时，圆盘提示「请绑定当前模型」，不会自动弹出详细设置。按住 **Alt** 点击圆盘「导入绑定」，再点击「导入菜单并绑定」选择文件并确认模型 ID。没有蓝图 ID 的包或旧版 JSON 可手动绑定。导入旧 JSON 前，保留同目录的图标和参数文件。
 
 ## Unity 导出插件
 
-在已安装 VRChat Avatars SDK 的 Unity 工程中，先备份项目，移除旧版单文件导出脚本，避免类名重复。双击安装目录 `Unity` 文件夹中的 `VrcMenuExporter-模型菜单导出.unitypackage`，或从 [发布页单独下载插件](https://github.com/AutumnZeroTwo/VRC-MenuTool/releases/download/v1.1/VrcMenuExporter-v1.0.unitypackage)。在 Unity 中确认导入全部文件，等待编译完成。
+在已安装 VRChat Avatars SDK 的 Unity 工程中，先备份项目，移除旧版单文件导出脚本，避免类名重复。双击安装目录 `Unity` 文件夹中的 `VrcMenuExporter-模型菜单导出.unitypackage`，或从 [发布页单独下载插件](https://github.com/AutumnZeroTwo/VRC-MenuTool/releases/download/v1.1.1/VrcMenuExporter-v1.0.unitypackage)。在 Unity 中确认导入全部文件，等待编译完成。
 
 ### 手动导出
 

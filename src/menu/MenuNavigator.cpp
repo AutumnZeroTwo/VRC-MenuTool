@@ -279,7 +279,7 @@ void MenuNavigator::goRoot()
     endPuppet();
     while (!m_stack.isEmpty()) popPage();
     m_controls = m_model->rootControls();
-    m_title = m_controls.isEmpty() ? tr("待导入绑定") : m_model->title();
+    m_title = m_controls.isEmpty() && m_model->title().isEmpty() ? tr("待导入绑定") : m_model->title();
     emit pageChanged();
 }
 
