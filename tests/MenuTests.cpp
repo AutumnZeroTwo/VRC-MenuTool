@@ -1,4 +1,9 @@
 #include <QPainter>
+#include <QCryptographicHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStandardPaths>
 #include "network/UpdateChecker.h"
 #include <QSqlQuery>
 #include "app/AppSettings.h"
@@ -611,12 +616,64 @@ private slots:
         QVERIFY(!checker.available());
         checker.process(403, {});
         QVERIFY(checker.status().contains("限制"));
+        const QByteArray sample("test installer");
+        const QString name = "VRC-MenuTool-v10.2.3-Windows-x64-Setup.exe";
+        QJsonObject asset{{"name",name}, {"state","uploaded"}, {"size",int(sample.size())},
+            {"digest","sha256:" + QString::fromLatin1(QCryptographicHash::hash(sample,QCryptographicHash::Sha256).toHex())},
+            {"browser_download_url",checker.repository()+"/releases/download/v10.2.3/"+name}};
+        const auto processAsset = [&](QJsonObject input) {
+            checker.process(200,QJsonDocument(QJsonObject{{"tag_name","v10.2.3"},
+                {"assets",QJsonArray{input}}}).toJson());
+        };
+        QSignalSpy notifications(&checker, &UpdateChecker::newVersion);
+        processAsset(asset);
+        processAsset(asset);
+        QCOMPARE(notifications.count(),1);
+        QVERIFY(checker.downloadable());
+        QFile file(dir.filePath("fake-update.bin"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        QCOMPARE(file.write(sample),sample.size());
+        file.close();
+        QVERIFY(checker.verified(file.fileName()));
+        checker.m_path = file.fileName();
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QByteArray(sample.size(),'x'));
+        file.close();
+        checker.install();
+        QVERIFY(!checker.ready());
+        QVERIFY(checker.status().contains("校验失败"));
+        auto bad = asset;
+        bad["digest"] = "sha256:000";
+        processAsset(bad);
+        QVERIFY(!checker.downloadable());
+        bad = asset;
+        bad["browser_download_url"] = "https://example.org/setup.exe";
+        processAsset(bad);
+        QVERIFY(!checker.downloadable());
         if (qEnvironmentVariableIsSet("TEST_GITHUB_UPDATES")) {
             checker.check();
             QVERIFY(checker.busy());
-            QTRY_VERIFY_WITH_TIMEOUT(!checker.busy(), 18000);
+            QTRY_VERIFY_WITH_TIMEOUT(!checker.busy(), 55000);
             qInfo() << checker.status();
             QVERIFY(!checker.status().contains("无法"));
+            QVERIFY(!checker.status().contains("限制"));
+        }
+        if (qEnvironmentVariableIsSet("TEST_UPDATE_MANIFEST")) {
+            // Download only. Never run an installer in this test.
+            QFile manifest(qEnvironmentVariable("TEST_UPDATE_MANIFEST"));
+            QVERIFY(manifest.open(QIODevice::ReadOnly));
+            QStandardPaths::setTestModeEnabled(true);
+            checker.selectInstaller(QJsonDocument::fromJson(manifest.readAll()).object());
+            checker.m_available = true;
+            QVERIFY(checker.downloadable());
+            connect(&checker, &UpdateChecker::changed, &checker, [&checker] {
+                qInfo() << checker.status();
+            });
+            checker.download();
+            QTRY_VERIFY_WITH_TIMEOUT(!checker.busy(), 150000);
+            QVERIFY2(checker.ready(), qPrintable(checker.status()));
+            QVERIFY(QFile::remove(checker.m_path));
+            QStandardPaths::setTestModeEnabled(false);
         }
     }
 

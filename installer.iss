@@ -39,9 +39,15 @@ Name: "{userprograms}\VRC-MenuTool"; Filename: "{app}\VRC-MenuTool.exe"; Working
 Name: "{userdesktop}\VRC-MenuTool"; Filename: "{app}\VRC-MenuTool.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
+Filename: "{app}\VRC-MenuTool.exe"; WorkingDir: "{app}"; Flags: nowait; Check: IsSelfUpdate
 Filename: "{app}\VRC-MenuTool.exe"; Description: "启动 VRC-MenuTool"; Flags: postinstall nowait skipifsilent
 
 [Code]
+function IsSelfUpdate: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:VRCUPDATE|0}') = '1');
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Command: String;

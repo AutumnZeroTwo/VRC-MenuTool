@@ -21,6 +21,7 @@ public:
     Q_INVOKABLE void minimize();
     Q_INVOKABLE void toggle();
     void toggleFromHotkey();
+    void notifyUpdate(const QString &version);
 
 signals:
     void availableChanged();

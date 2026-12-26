@@ -17,6 +17,19 @@ NOTIFYICONDATAW trayData(WId id)
 }
 }
 
+void TrayController::notifyUpdate(const QString &version)
+{
+    if (!m_registered) return;
+    auto data = trayData(winId());
+    data.uFlags = NIF_INFO;
+    data.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
+    const auto title = tr("VRC-MenuTool 发现新版本 %1").arg(version);
+    const auto text = tr("打开详细设置，点击底部的更新提示即可下载。");
+    lstrcpynW(data.szInfoTitle, reinterpret_cast<LPCWSTR>(title.utf16()), 64);
+    lstrcpynW(data.szInfo, reinterpret_cast<LPCWSTR>(text.utf16()), 256);
+    Shell_NotifyIconW(NIM_MODIFY, &data);
+}
+
 TrayController::TrayController()
 {
     m_retry.setInterval(3000);

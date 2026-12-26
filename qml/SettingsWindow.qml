@@ -651,14 +651,14 @@ Window {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 3
         height: 34
-        text: "by:Autumn零二"
+        text: updates.available ? "发现新版本 · 点击更新" : "by:Autumn零二"
         hoverEnabled: true
         background: Item {}
         contentItem: Text {
             text: signature.text
             font.pixelSize: 13
             font.underline: signature.hovered || signature.visualFocus
-            color: signature.hovered || signature.visualFocus ? panel.accent : panel.muted
+            color: updates.available || signature.hovered || signature.visualFocus ? panel.accent : panel.muted
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: Text.AlignHCenter
         }
@@ -716,7 +716,7 @@ Window {
                 }
                 Caption {
                     width: parent.width
-                    text: updates.status || "手动检查 GitHub 正式版，仅提示更新，不自动安装。"
+                    text: updates.status || "启动后及每 6 小时检查正式版。确认安装后将退出并重启。"
                     wrapMode: Text.Wrap
                     elide: Text.ElideNone
                 }
@@ -726,8 +726,14 @@ Window {
                         objectName: "checkUpdates"
                         chosen: true
                         enabled: !updates.busy
-                        text: updates.busy ? "检查中…" : updates.available ? "查看新版本" : "检查更新"
-                        onClicked: updates.available ? Qt.openUrlExternally(updates.repository + "/releases/latest") : updates.check()
+                        text: updates.ready ? "安装并重启" : updates.downloadable ? (updates.busy ? "下载中…" : "下载更新")
+                              : updates.busy ? "检查中…" : updates.available ? "查看新版本" : "检查更新"
+                        onClicked: {
+                            if (updates.ready) updates.install()
+                            else if (updates.downloadable) updates.download()
+                            else if (updates.available) Qt.openUrlExternally(updates.repository + "/releases/latest")
+                            else updates.check()
+                        }
                     }
                     ActionButton { text: "关闭"; onClicked: aboutDialog.close() }
                 }

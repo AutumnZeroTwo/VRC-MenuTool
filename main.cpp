@@ -122,6 +122,11 @@ int main(int argc, char *argv[])
     syncHotkey();
     QObject::connect(&tray, &TrayController::quitRequested, &app, [] { QCoreApplication::exit(0); });
     UpdateChecker updates;
+    QObject::connect(&updates, &UpdateChecker::newVersion, &tray, &TrayController::notifyUpdate);
+    QTimer updateTimer;
+    QObject::connect(&updateTimer, &QTimer::timeout, &updates, &UpdateChecker::check);
+    updateTimer.start(6 * 60 * 60 * 1000);
+    QTimer::singleShot(10000, &updates, &UpdateChecker::check);
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("updates", &updates);
     engine.rootContext()->setContextProperty(QStringLiteral("avatarBindings"), &bindings);
